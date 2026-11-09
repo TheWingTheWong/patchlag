@@ -39,7 +39,7 @@
 
   <section class="panel">
     <h2>Actively exploited CVEs with no fix shipped yet</h2>
-    <p class="sub">CISA KEV entries the distro itself lists as affected and still unfixed in every package. Days counted from public disclosure.</p>
+    <p class="sub">CISA KEV entries the distro's own tracker lists as affected (and, on Ubuntu, triaged) with no fix in any package. Browsers are excluded. Days counted from public disclosure.</p>
     <div id="open"></div>
   </section>
 
@@ -53,7 +53,8 @@ python3 -m patchlag check</code></pre>
   <section class="panel method">
     <h2>How this is measured</h2>
     <ul>
-      <li><b>Unit.</b> A (CVE, release, source package) the distro's own tracker lists as affected. Exploited CVEs are collapsed to one unit per (CVE, release): fixed when the release shipped its first fix, since distros split the same code into different packages (Ubuntu ships a dozen kernel flavours; Chromium is a .deb on Debian and a snap on Ubuntu).</li>
+      <li><b>Unit.</b> A (CVE, release, source package) the distro's own tracker lists as affected. Kernel CVEs use the main kernel package only. Exploited CVEs are collapsed to one unit per (CVE, release), kernel flavours and browsers left out: Ubuntu ships a dozen kernel flavours, and Chromium and Firefox are snaps on Ubuntu, outside its security tracker.</li>
+      <li><b>Matched comparisons</b> use only CVEs published after both releases existed and that both trackers list as exposed at disclosure, so neither side gets an easier mix.</li>
       <li><b>Clock.</b> Starts at the CVE's public disclosure, ends when the fixed package reached the archive users pull from: <code>-security</code>/<code>-updates</code> on Ubuntu (Launchpad), <code>debian-security</code> on Debian (snapshot.debian.org), or the advisory date (USN, DSA, RHSA), whichever came first.</li>
       <li><b>Unfixed is censored, not dropped.</b> A CVE still open has taken <i>at least</i> as long as it has been public. Kaplan–Meier curves use that; averages over fixed CVEs only would flatter slow distros.</li>
       <li><b>Not counted:</b> fixes that shipped before disclosure (kernel CVEs are often assigned to fixes already released), CVEs published before a release existed, and Ubuntu Livepatch, which can patch a running kernel without a package update.</li>

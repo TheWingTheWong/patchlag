@@ -3,7 +3,7 @@
 Reads /etc/os-release and the installed source packages (dpkg-query or rpm),
 then compares them with the fixed versions in data/observations.csv:
 
-  NOT INSTALLED  the distro shipped a fix, this machine has an older version
+  MISSING FIX    the distro shipped a fix, this machine has an older version
   NO FIX YET     the distro itself still lists the CVE as open
 """
 
@@ -24,7 +24,7 @@ class Finding:
     package: str
     installed: str
     fixed_version: str
-    state: str          # "not-installed" | "no-fix-yet"
+    state: str          # "missing-fix" | "no-fix-yet"
     days_public: int
     kev_added: str
 
@@ -95,7 +95,7 @@ def evaluate(release: str, installed: dict[str, str], obs: list[Observation], as
         if o.status == "open":
             found.append(Finding(o.cve, o.package, have, "", "no-fix-yet", (as_of - o.published).days, o.kev_added.isoformat()))
         elif o.status in ("fixed", "pre") and o.fixed_version and cmp(have, o.fixed_version) < 0:
-            found.append(Finding(o.cve, o.package, have, o.fixed_version, "not-installed",
+            found.append(Finding(o.cve, o.package, have, o.fixed_version, "missing-fix",
                                  (as_of - o.published).days, o.kev_added.isoformat()))
     found.sort(key=lambda f: (f.state, -f.days_public, f.cve))
     return found

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pickle
 
-from . import launchpad, redhat, snapshot, sources
+from . import launchpad, redhat, snapshot, sources, ubuntu_cve
 from .model import Date, Observation, parse_date
 from .sources import RELEASE_BY_KEY
 
@@ -57,9 +57,10 @@ def build(root: Path, network: bool = True, log=print) -> tuple[list[Observation
     rhel_keys = {k for k in RELEASE_BY_KEY if k.startswith("rhel:")}
     rh_status, rh_fix = redhat.status(root, rh_query, rhel_keys)
 
-    # Snapshot of the data: newest advisory we have seen.
-    as_of = max(d for idx in (deb_adv, ub_adv) for v in idx.values() for (d, _, _) in v)
-    as_of = min(as_of, kev_released) if kev_released else as_of
+    # Censoring date: the day the raw files were downloaded. Anything fixed up
+    # to then counts as fixed, anything open is open "at least until then".
+    as_of = min(Date.fromtimestamp((root / f).stat().st_mtime)
+                for f in ("kev.json", "debian_tracker.json", "Debian.zip", "Ubuntu.zip"))
 
     # When did the fixed version reach the archive users pull from? An
     # advisory can trail the package by days (Ubuntu kernels routinely reach
@@ -71,17 +72,28 @@ def build(root: Path, network: bool = True, log=print) -> tuple[list[Observation
     uploads = {"debian": snapshot.first_seen(deb_need, network=network),
                "ubuntu": launchpad.published(ub_need, network=network)}
 
-    diag = {"dropped_before_release": 0, "fixed_undated": 0, "fixed_before_disclosure": 0}
+    # Canonical's own triage state for exploited CVEs (see ubuntu_cve.py).
+    triage = ubuntu_cve.statuses({k[0] for k in ub_status if k[0] in kev}, network=network)
+
+    diag = {"dropped_before_release": 0, "fixed_undated": 0, "fixed_before_disclosure": 0,
+            "ubuntu_untriaged_or_not_affected": 0}
     obs: list[Observation] = []
     rows = [("debian", deb_status, deb_adv), ("ubuntu", ub_status, ub_adv), ("rhel", rh_status, rh_fix)]
     for distro, table, advisories in rows:
         for key, st in table.items():
             cve, rel_key, pkg = key
+            if not _in_scope(key, kev, kernel):
+                continue
             rel = RELEASE_BY_KEY[rel_key]
             pub = published.get(cve)
             if pub is None or pub < rel.released:
                 diag["dropped_before_release"] += 1
                 continue
+            if distro == "ubuntu" and cve in triage and not rel_key.endswith(":pro"):
+                state = triage[cve].get(rel.version, {}).get(pkg, ["", ""])[0]
+                if state in ("needs-triage", "not-affected", "DNE"):
+                    diag["ubuntu_untriaged_or_not_affected"] += 1
+                    continue
             o = Observation(
                 cohort="kev" if cve in kev else "kernel",
                 cve=cve, release=rel_key, package=pkg, published=pub, status="open",
@@ -121,7 +133,9 @@ def _in_scope(key: tuple[str, str, str], kev: dict, kernel: dict) -> bool:
     if rel_key not in RELEASE_BY_KEY:
         return False
     if cve in kev:
-        return True
+        # Exploited CVEs: every package except kernel flavours (linux-aws,
+        # linux-oem-6.11, kernel-rt ...); the main kernel stands for the kernel.
+        return not pkg.startswith(("linux-", "kernel-"))
     distro = rel_key.split(":")[0]
     return cve in kernel and pkg == KERNEL_PACKAGES.get(distro)
 

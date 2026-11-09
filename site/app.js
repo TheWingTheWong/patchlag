@@ -14,20 +14,21 @@ let S = null;
 let cohort = "kernel";
 const on = new Set(DEFAULT_ON);
 const $ = (id) => document.getElementById(id);
-const pct = (x) => `${Math.round(x * 100)}%`;
+const pct = (x) => (x === null || x === undefined ? "n/a" : `${Math.round(x * 100)}%`);
 const days = (x) => (x === null || x === undefined ? "not reached" : `${x} d`);
 
 fetch("data.json").then((r) => r.json()).then((d) => { S = d; init(); });
 
 function init() {
   $("asof").textContent = S.as_of;
-  const k = S.kernel, e = S.kev, L = S.labels;
+  const m = S.matched["kernel debian:13 vs ubuntu:24.04"], mk = S.matched["kev debian:12 vs ubuntu:24.04"];
   const p = S.pairs["kernel debian:13 vs ubuntu:24.04"];
   $("lede").innerHTML =
-    `After a Linux kernel CVE goes public, Debian 13 ships the fix in a median of <b>${days(k["debian:13"].median)}</b>; ` +
-    `Ubuntu 24.04 LTS takes <b>${days(k["ubuntu:24.04"].median)}</b>. Of ${p.n.toLocaleString()} kernel CVEs both fixed, ` +
-    `Ubuntu shipped later ${p.b_later.toLocaleString()} times and earlier ${p.a_later}. For actively exploited CVEs the ` +
-    `gap is smaller but the same way round: ${days(e["debian:12"].median)} for Debian 12, ${days(e["ubuntu:22.04"].median)} for Ubuntu 22.04, ${days(e["rhel:9"].median)} for RHEL 9.`;
+    `Take the ${m.n.toLocaleString()} Linux kernel CVEs published since Debian 13 came out that both Debian 13 and ` +
+    `Ubuntu 24.04 LTS were exposed to. Debian 13 shipped a fix in a median of <b>${days(m.a_curve.median)}</b>; ` +
+    `Ubuntu 24.04 took <b>${days(m.b_curve.median)}</b>. Where both fixed the same CVE, Ubuntu was later ` +
+    `${p.b_later.toLocaleString()} times out of ${p.n.toLocaleString()}. For actively exploited CVEs the gap is smaller: ` +
+    `on the ${mk.n} both were exposed to, ${days(mk.a_curve.median)} for Debian 12 against ${days(mk.b_curve.median)} for Ubuntu 24.04.`;
   tiles();
   document.querySelectorAll("#cohort button").forEach((b) => b.addEventListener("click", () => {
     cohort = b.dataset.c;
@@ -41,16 +42,16 @@ function init() {
 }
 
 function tiles() {
-  const k = S.kernel, e = S.kev, L = S.labels;
+  const L = S.labels, m = S.matched["kernel debian:13 vs ubuntu:24.04"];
   const items = [
-    [days(k["debian:13"].median), `${L["debian:13"]}: median days to fix a kernel CVE`],
-    [days(k["ubuntu:24.04"].median), `${L["ubuntu:24.04"]}: median days to fix a kernel CVE`],
-    [pct(e["debian:12"].fixed_7), `of exploited CVEs fixed within a week on ${L["debian:12"]}`],
-    [pct(e["ubuntu:24.04"].fixed_7), `of exploited CVEs fixed within a week on ${L["ubuntu:24.04"]}`],
+    [days(m.a_curve.median), `${L["debian:13"]}: median days to fix a kernel CVE (matched set)`],
+    [days(m.b_curve.median), `${L["ubuntu:24.04"]}: median days to fix the same kernel CVEs`],
+    [pct(m.a_curve.fixed_30), `of those CVEs fixed within 30 days on ${L["debian:13"]}`],
+    [pct(m.b_curve.fixed_30), `of those CVEs fixed within 30 days on ${L["ubuntu:24.04"]}`],
   ];
   $("tiles").innerHTML = items.map(([v, l]) => {
-    const m = /^(\d+) d$/.exec(v);
-    return `<div class="tile"><div class="v">${m ? `${m[1]}<small> days</small>` : v}</div><div class="l">${l}</div></div>`;
+    const mm = /^(\d+) d$/.exec(v);
+    return `<div class="tile"><div class="v">${mm ? `${mm[1]}<small> days</small>` : v}</div><div class="l">${l}</div></div>`;
   }).join("");
 }
 
@@ -76,7 +77,7 @@ function render() {
   chips(curves);
   $("charttitle").textContent = cohort === "kernel"
     ? "Kernel CVEs (kernel.org CNA, since Feb 2024): share fixed in the main kernel package"
-    : "Actively exploited CVEs (CISA KEV): share fixed";
+    : "Actively exploited CVEs (CISA KEV), browsers excluded: share of (CVE, release) pairs fixed";
   $("chartsub").textContent = "Kaplan–Meier estimate; shaded band is the 95% confidence interval. CVEs still unfixed count as censored, not as fixed.";
   const rels = ORDER.filter((r) => on.has(r) && curves[r] && curves[r].curve);
   const box = $("chart");
@@ -144,7 +145,7 @@ function table(curves) {
   $("table").innerHTML = `<table><thead><tr><th>Release</th><th>exposures</th><th>median (95% CI)</th>` +
     `<th>fixed in 7 d</th><th>30 d</th><th>90 d</th><th>still open</th></tr></thead><tbody>` +
     rows.map((r) => { const c = curves[r]; return `<tr><td>${S.labels[r]}</td><td>${c.n.toLocaleString()}</td>` +
-      `<td>${days(c.median)} (${c.median_lo ?? "?"}–${c.median_hi ?? "?"})</td><td>${pct(c.fixed_7)}</td>` +
+      `<td>${days(c.median)} (${c.median_lo ?? "n/a"}–${c.median_hi ?? "n/a"})</td><td>${pct(c.fixed_7)}</td>` +
       `<td>${pct(c.fixed_30)}</td><td>${pct(c.fixed_90)}</td><td>${c.open.toLocaleString()}</td></tr>`; }).join("") +
     "</tbody></table>";
 }

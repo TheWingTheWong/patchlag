@@ -24,7 +24,11 @@ SUMMARY = REPO / "data" / "summary.json"
 
 
 def fmt_days(v) -> str:
-    return "never*" if v is None else str(v)
+    return "n/a*" if v is None else str(v)
+
+
+def fmt_pct(v) -> str:
+    return "n/a*" if v is None else f"{v:.0%}"
 
 
 def table(curves: dict, labels: dict, releases: list[str]) -> list[str]:
@@ -36,37 +40,57 @@ def table(curves: dict, labels: dict, releases: list[str]) -> list[str]:
             continue
         ci = f"{fmt_days(c.get('median_lo'))}-{fmt_days(c.get('median_hi'))}"
         rows.append(f"| {labels[r]} | {c['n']} | {fmt_days(c.get('median'))} ({ci}) | "
-                    f"{c['fixed_7']:.0%} | {c['fixed_30']:.0%} | {c['fixed_90']:.0%} | {c['open']} |")
+                    f"{fmt_pct(c['fixed_7'])} | {fmt_pct(c['fixed_30'])} | {fmt_pct(c['fixed_90'])} | {c['open']} |")
     return rows
 
 
 def print_report(s: dict) -> None:
     L = s["labels"]
-    print(f"patchlag: data as of {s['as_of']}  ({s['counts']['kev_cves']} exploited CVEs, "
-          f"{s['counts']['kernel_cves']} kernel CVEs)\n")
-    print("Actively exploited CVEs (CISA KEV), days from public disclosure to a fix:\n")
-    print("\n".join(table(s["kev"], L, report.MAIN_RELEASES + report.PRO_RELEASES)))
-    print("\nKernel CVEs (kernel.org CNA, since 2024-02-13), main kernel package, days to a fix:\n")
-    print("\n".join(table(s["kernel"], L, report.MAIN_RELEASES)))
-    print("\nSame CVE, same package, both fixed (positive = second release shipped later):\n")
+    c = s["counts"]
+    print(f"patchlag: data as of {s['as_of']}  ({c['kev_cves']} exploited CVEs outside browsers, "
+          f"{c['kev_browser_cves']} in browsers, {c['kernel_cves']} kernel CVEs)\n")
+    print("1. Matched comparisons: same CVEs, published after both releases existed, exposed in both at")
+    print("   disclosure; unfixed ones counted as censored. Median days to a fix (95% CI), share fixed in 30 d:\n")
+    for k, m in s["matched"].items():
+        if not m.get("n"):
+            continue
+        a, b = m["a_curve"], m["b_curve"]
+        print(f"  {k:34s} n={m['n']:5d}   {L[m['a']]:13s} {fmt_days(a.get('median')):>4s} "
+              f"({fmt_days(a.get('median_lo'))}-{fmt_days(a.get('median_hi'))}) {fmt_pct(a.get('fixed_30')):>4s}   "
+              f"{L[m['b']]:13s} {fmt_days(b.get('median')):>4s} ({fmt_days(b.get('median_lo'))}-{fmt_days(b.get('median_hi'))}) "
+              f"{fmt_pct(b.get('fixed_30')):>4s}   log-rank p{'=' + format(m['p'], '.1g') if m['p'] > 0 else '<1e-300'}")
+    print("\n2. Same CVE, both fixed: who shipped first? (positive = second release later)\n")
     for k, v in s["pairs"].items():
         if v.get("n"):
             print(f"  {k:38s} n={v['n']:5d}  median {v['median_diff']:+.0f} d   "
                   f"second later {v['b_later']}, same day {v['same_day']}, first later {v['a_later']}")
-    print("\nLog-rank tests:")
-    for k, v in s["logrank"].items():
+    print("\n3. Kernel CVEs (kernel.org CNA, since 2024-02-13), main kernel package, all CVEs each release was exposed to:\n")
+    print("\n".join(table(s["kernel"], L, report.MAIN_RELEASES)))
+    print("\n4. Actively exploited CVEs (CISA KEV) outside browsers, one unit per (CVE, release):\n")
+    print("\n".join(table(s["kev"], L, report.MAIN_RELEASES + report.PRO_RELEASES)))
+    print("\n   Browser packages only (chromium, firefox, thunderbird; snaps on Ubuntu, so not tracked there):\n")
+    print("\n".join(table(s["kev_browsers"], L, report.MAIN_RELEASES)))
+    print("\n5. Kernel fix cadence, last 365 days: distinct days a kernel CVE fix shipped, median and longest gap:\n")
+    for r in report.MAIN_RELEASES:
+        v = s["kernel_cadence"].get(r)
         if v:
-            print(f"  {k:38s} chi2={v['chi2']:.1f}  p={v['p']:.2g}")
+            print(f"  {L[r]:14s} {v['fix_days']:3d} days   median gap {v['median_gap']} d   longest {v['max_gap']} d")
+    print("\n6. Sensitivity: Debian fixes that reached stable only via a point release, dated +60 days. Kernel medians:")
+    print("   " + ",  ".join(f"{L[r]} {fmt_days(v.get('median'))}" for r, v in s["kernel_point_release_plus60"].items()))
     gaps = s["kev_listing_gap"]
-    print("\nExposures still unfixed on the day CISA added the CVE to KEV:")
+    print("\n7. Exploited CVEs not yet fixed on the day CISA added them to KEV:")
     for r in report.MAIN_RELEASES:
         if r in gaps:
             g = gaps[r]
             print(f"  {L[r]:14s} {g['unfixed_at_listing']:4d} of {g['n']:4d}")
-    print(f"\nExploited CVEs still open today on a followed release: {len(s['still_open_kev'])}")
-    for row in s["still_open_kev"][:15]:
-        print(f"  {row['release']:14s} {row['cve']:16s} {row['package']:22s} public {row['days_open']} days")
-    print("\n* never: the curve does not reach 50% within the observed window")
+    rows = s["still_open_kev"]
+    print(f"\n8. Exploited CVEs with no fix in any package on a supported release: {len({r['cve'] for r in rows})} CVEs, "
+          f"{len(rows)} (CVE, release) pairs")
+    for row in rows:
+        pk = row["package"].split()
+        pk = " ".join(pk[:3]) + (f" +{len(pk) - 3}" if len(pk) > 3 else "")
+        print(f"  {L[row['release']]:14s} {row['cve']:16s} {pk:40s} public {row['days_open']} d")
+    print("\n* n/a: past the point where fewer than min(10, 5% of exposures) were still under observation, or never reached")
 
 
 def cmd_build(args) -> None:
@@ -86,7 +110,7 @@ def write_outputs(s: dict) -> None:
     (REPO / "site" / "data.json").write_text(json.dumps(clean, separators=(",", ":")))
     L = s["labels"]
     svg = km_svg(
-        [{"title": "Actively exploited CVEs (CISA KEV)", "curves": s["kev"],
+        [{"title": "Actively exploited CVEs (CISA KEV), no browsers", "curves": s["kev"],
           "releases": ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04", "rhel:9"], "xmax": 120,
           "ticks": [0, 30, 60, 90, 120]},
          {"title": "Kernel CVEs, main kernel package", "curves": s["kernel"],
@@ -131,7 +155,7 @@ def cmd_check(args) -> None:
         want = f"fix {f.fixed_version}" if f.fixed_version else "no fix from the distro yet"
         print(f"  {f.state:13s} {f.cve:16s} {f.package:20s} installed {f.installed}  ->  {want}  "
               f"(public {f.days_public} d, KEV since {f.kev_added})")
-    sys.exit(1 if any(f.state == "not-installed" for f in found) else 0)
+    sys.exit(1 if any(f.state == "missing-fix" for f in found) else 0)
 
 
 def main(argv=None) -> None:

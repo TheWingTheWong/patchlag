@@ -13,6 +13,15 @@ MAIN_RELEASES = ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04", "ubun
                  "rhel:8", "rhel:9", "rhel:10"]
 PRO_RELEASES = ["ubuntu:22.04:pro", "ubuntu:24.04:pro", "ubuntu:26.04:pro"]
 KERNEL_PACKAGES = {"linux", "kernel"}
+# Browsers ship as snaps on Ubuntu (outside the deb security tracker) and
+# Chromium is not in RHEL, so exploited browser CVEs would compare different
+# things across distros. They are reported on their own.
+BROWSER_PACKAGES = {"chromium", "firefox", "firefox-esr", "thunderbird"}
+MIN_AT_RISK = 10  # stop reading a curve once fewer than min(10, 5% of exposures, >=3) remain
+
+
+def is_browser(o: Observation) -> bool:
+    return o.package in BROWSER_PACKAGES or o.package.startswith("mozjs")
 
 
 def is_kernel(o: Observation) -> bool:
@@ -78,15 +87,61 @@ def curve(obs: list[Observation], as_of: Date, start: str = "published") -> dict
     if not exposed:
         return out
     km = kaplan_meier(durs, evs)
+    # The tail of a KM curve rests on the few exposures still under
+    # observation; past the point where fewer than MIN_AT_RISK remain, report
+    # nothing rather than a confident-looking 100%.
+    ds = sorted(durs)
+    floor = max(3, min(MIN_AT_RISK, -(-len(ds) * 5 // 100)))
+    horizon = ds[-floor] if len(ds) >= floor else -1
+    if not any(not e and d >= horizon for d, e in zip(durs, evs)):
+        horizon = 10 ** 6  # no censoring in the tail: it is fully observed, report all of it
+    ok = lambda t: t is not None and t <= horizon
     lo, hi = km.median_ci()
+    q = lambda p: (lambda t: t if ok(t) else None)(km.quantile(p))
+    frac = lambda t: round(1 - km.at(t), 4) if ok(t) else None
     out.update({
-        "median": km.quantile(0.5), "median_lo": lo, "median_hi": hi,
-        "p75": km.quantile(0.75), "p90": km.quantile(0.9),
-        "fixed_7": round(1 - km.at(7), 4), "fixed_30": round(1 - km.at(30), 4),
-        "fixed_90": round(1 - km.at(90), 4), "fixed_365": round(1 - km.at(365), 4),
-        "curve": [[t, round(s, 4), round(l, 4), round(h, 4)] for t, s, l, h in zip(km.times, km.surv, km.lo, km.hi)],
+        "median": q(0.5), "median_lo": lo if ok(lo) else None, "median_hi": hi if ok(hi) else None,
+        "p75": q(0.75), "p90": q(0.9), "horizon": horizon,
+        "fixed_7": frac(7), "fixed_30": frac(30), "fixed_90": frac(90), "fixed_365": frac(365),
+        "curve": [[t, round(s, 4), round(l, 4), round(h, 4)]
+                  for t, s, l, h in zip(km.times, km.surv, km.lo, km.hi) if t <= horizon],
         "_durs": durs, "_evs": evs,
     })
+    return out
+
+
+def matched(obs: list[Observation], a: str, b: str, as_of: Date, by_cve: bool = False) -> dict:
+    """Both releases on the same footing: only CVEs published after both were
+    released, that both trackers list as exposed at disclosure (fixed or still
+    open, not fixed beforehand). Unfixed ones stay in, censored."""
+    since = max(RELEASE_BY_KEY[a].released, RELEASE_BY_KEY[b].released)
+    key = (lambda o: o.cve) if by_cve else (lambda o: (o.cve, o.package))
+    ea = {key(o): o for o in obs if o.release == a and o.status in ("fixed", "open") and o.published >= since}
+    eb = {key(o): o for o in obs if o.release == b and o.status in ("fixed", "open") and o.published >= since}
+    common = ea.keys() & eb.keys()
+    ca = curve([ea[k] for k in common], as_of)
+    cb = curve([eb[k] for k in common], as_of)
+    out = {"a": a, "b": b, "since": since.isoformat(), "n": len(common), "a_curve": ca, "b_curve": cb}
+    if common:
+        chi2, p = logrank(ca["_durs"], ca["_evs"], cb["_durs"], cb["_evs"])
+        out.update({"chi2": round(chi2, 1), "p": p})
+    return out
+
+
+def cadence(obs: list[Observation], as_of: Date, days: int = 365) -> dict:
+    """On how many distinct days did each release ship a kernel CVE fix in the
+    last `days` days, and how long were the gaps between them?"""
+    start = as_of - __import__("datetime").timedelta(days=days)
+    dates = defaultdict(set)
+    for o in obs:
+        if o.cohort == "kernel" and o.status == "fixed" and o.fixed >= start:
+            dates[o.release].add(o.fixed)
+    out = {}
+    for r, ds in dates.items():
+        ds = sorted(ds)
+        gaps = [(y - x).days for x, y in zip(ds, ds[1:])]
+        out[r] = {"fix_days": len(ds), "median_gap": statistics.median(gaps) if gaps else None,
+                  "max_gap": max(gaps) if gaps else None}
     return out
 
 
@@ -149,7 +204,8 @@ def still_open(units: list[Observation], obs: list[Observation], as_of: Date, re
     """Exploited CVEs for which a release has shipped no fix in any package."""
     pkgs = defaultdict(set)
     for o in obs:
-        pkgs[(o.cve, o.release)].add(o.package)
+        if not is_browser(o):
+            pkgs[(o.cve, o.release)].add(o.package)
     rows = []
     for o in cohort(units, "kev"):
         if o.status == "open" and o.release in releases:
@@ -168,7 +224,9 @@ def compare(c: dict, a: str, b: str) -> dict:
 
 
 def summarize(obs: list[Observation], as_of: Date, kev_meta: dict | None = None) -> dict:
-    kev = per_cve(cohort(obs, "kev"))
+    kev_all = cohort(obs, "kev")
+    kev = per_cve([o for o in kev_all if not is_browser(o)])
+    browsers = per_cve([o for o in kev_all if is_browser(o)])
     ker = cohort(obs, "kernel")
     kev_curves = by_release(kev, MAIN_RELEASES + PRO_RELEASES, as_of)
     ker_curves = by_release(ker, MAIN_RELEASES, as_of)
@@ -177,6 +235,16 @@ def summarize(obs: list[Observation], as_of: Date, kev_meta: dict | None = None)
         "labels": {k: RELEASE_BY_KEY[k].label for k in RELEASE_BY_KEY},
         "kev": kev_curves,
         "kev_from_listing": by_release(kev, MAIN_RELEASES, as_of, start="kev"),
+        "kev_browsers": by_release(browsers, MAIN_RELEASES, as_of),
+        "matched": {
+            "kernel debian:13 vs ubuntu:24.04": matched(ker, "debian:13", "ubuntu:24.04", as_of),
+            "kernel debian:12 vs ubuntu:24.04": matched(ker, "debian:12", "ubuntu:24.04", as_of),
+            "kernel debian:12 vs ubuntu:22.04": matched(ker, "debian:12", "ubuntu:22.04", as_of),
+            "kev debian:12 vs ubuntu:24.04": matched(kev, "debian:12", "ubuntu:24.04", as_of, by_cve=True),
+            "kev debian:12 vs rhel:9": matched(kev, "debian:12", "rhel:9", as_of, by_cve=True),
+            "kev ubuntu:24.04 vs rhel:9": matched(kev, "ubuntu:24.04", "rhel:9", as_of, by_cve=True),
+        },
+        "kernel_cadence": cadence(ker, as_of),
         "kev_listing_gap": kev_listing_gap(kev),
         "kernel": ker_curves,
         "kernel_point_release_plus60": {
@@ -184,7 +252,8 @@ def summarize(obs: list[Observation], as_of: Date, kev_meta: dict | None = None)
             for r, c in by_release(shift_point_releases(ker, 60), MAIN_RELEASES, as_of).items()},
         "kev_point_release_plus60": {
             r: {k: v for k, v in c.items() if not k.startswith("_") and k != "curve"}
-            for r, c in by_release(per_cve(shift_point_releases(cohort(obs, "kev"), 60)), MAIN_RELEASES, as_of).items()},
+            for r, c in by_release(per_cve([o for o in shift_point_releases(kev_all, 60) if not is_browser(o)]),
+                                   MAIN_RELEASES, as_of).items()},
         "kernel_leader_lag": leader_lag(ker, MAIN_RELEASES),
         "kev_leader_lag": leader_lag(kev, MAIN_RELEASES),
         "pairs": {
@@ -193,15 +262,15 @@ def summarize(obs: list[Observation], as_of: Date, kev_meta: dict | None = None)
             "kernel ubuntu:24.04 vs ubuntu:22.04": paired(ker, "ubuntu:24.04", "ubuntu:22.04", as_of),
             "kev debian:12 vs ubuntu:24.04": paired(kev, "debian:12", "ubuntu:24.04", as_of, by_cve=True),
             "kev debian:12 vs rhel:9": paired(kev, "debian:12", "rhel:9", as_of, by_cve=True),
-            "kev ubuntu:22.04 vs rhel:9": paired(kev, "ubuntu:22.04", "rhel:9", as_of, by_cve=True),
+            "kev ubuntu:24.04 vs rhel:9": paired(kev, "ubuntu:24.04", "rhel:9", as_of, by_cve=True),
         },
         "logrank": {
             "kernel debian:12 vs ubuntu:24.04": compare(ker_curves, "debian:12", "ubuntu:24.04"),
             "kev debian:12 vs ubuntu:24.04": compare(kev_curves, "debian:12", "ubuntu:24.04"),
         },
-        "still_open_kev": still_open(kev, cohort(obs, "kev"), as_of, MAIN_RELEASES),
-        "kev_packages": by_release(cohort(obs, "kev"), MAIN_RELEASES, as_of),
+        "still_open_kev": still_open(kev, kev_all, as_of, MAIN_RELEASES),
         "counts": {"observations": len(obs), "kev_cves": len({o.cve for o in kev}),
+                   "kev_browser_cves": len({o.cve for o in browsers}),
                    "kernel_cves": len({o.cve for o in ker})},
     }
     return s

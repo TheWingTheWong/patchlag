@@ -53,7 +53,8 @@ class TestBuild(unittest.TestCase):
         ])
         osv_zip(root / "Ubuntu.zip", [
             {"id": "UBUNTU-CVE-2025-1000", "published": "2025-01-07T15:00:00Z",
-             "affected": [aff("Ubuntu:24.04:LTS", "openssl", "3.0.13-0ubuntu3.4")]},
+             "affected": [aff("Ubuntu:24.04:LTS", "openssl", "3.0.13-0ubuntu3.4"),
+                          aff("Ubuntu:22.04:LTS", "openssl"), aff("Ubuntu:22.04:LTS", "openssl3-compat")]},
             {"id": "UBUNTU-CVE-2025-2000", "published": "2025-02-01T00:00:00Z",
              "affected": [aff("Ubuntu:Pro:24.04:LTS", "roundcube", "1.6.5+dfsg-1ubuntu0.1~esm1")]},
             {"id": "UBUNTU-CVE-2025-3000", "published": "2025-02-10T00:00:00Z",
@@ -82,8 +83,12 @@ class TestBuild(unittest.TestCase):
         p1 = mock.patch.object(B.snapshot, "first_seen", lambda want, network=True: {w: seen.get(w) for w in want})
         lp = {("openssl", "3.0.13-0ubuntu3.4"): (Date(2025, 1, 18), "published")}
         p2 = mock.patch.object(B.launchpad, "published", lambda want, network=True: {w: lp.get(w) for w in want})
-        p1.start(); p2.start()
-        self.addCleanup(p1.stop); self.addCleanup(p2.stop)
+        triage = {"CVE-2025-1000": {"22.04": {"openssl3-compat": ["needs-triage", "", ""],
+                                              "openssl": ["needed", "", ""]}}}
+        p3 = mock.patch.object(B.ubuntu_cve, "statuses", lambda cves, network=True: triage)
+        for p in (p1, p2, p3):
+            p.start()
+            self.addCleanup(p.stop)
         self.obs, self.as_of, self.diag = B.build(root, network=False, log=lambda m: None)
         self.by = {(o.cve, o.release, o.package): o for o in self.obs}
 
@@ -116,6 +121,11 @@ class TestBuild(unittest.TestCase):
         self.assertEqual(o.status, "open")
         self.assertEqual(o.duration(self.as_of), ((self.as_of - Date(2025, 2, 1)).days, False))
 
+    def test_untriaged_ubuntu_entries_are_dropped(self):
+        self.assertEqual(self.by[("CVE-2025-1000", "ubuntu:22.04", "openssl")].status, "open")
+        self.assertNotIn(("CVE-2025-1000", "ubuntu:22.04", "openssl3-compat"), self.by)
+        self.assertEqual(self.diag["ubuntu_untriaged_or_not_affected"], 1)
+
     def test_pro_track_is_separate(self):
         o = self.by[("CVE-2025-2000", "ubuntu:24.04:pro", "roundcube")]
         self.assertEqual((o.status, o.advisory), ("fixed", "USN-7300-1"))
@@ -133,12 +143,14 @@ class TestBuild(unittest.TestCase):
 
     def test_summary(self):
         s = report.summarize(self.obs, self.as_of)
-        self.assertEqual(s["kev"]["ubuntu:24.04"]["median"], 11)
+        self.assertEqual(s["kev"]["ubuntu:24.04"]["n"], 1)
+        self.assertEqual(s["kev"]["ubuntu:24.04"]["median"], 11)  # one exposure, fully observed
         self.assertEqual(s["kernel"]["debian:12"]["pre_disclosure"], 1)
         self.assertEqual(s["kernel"]["debian:12"]["n"], 1)
         self.assertEqual(s["kev_listing_gap"]["ubuntu:24.04"], {"n": 1, "unfixed_at_listing": 1})
         rows = {(r["cve"], r["release"]) for r in s["still_open_kev"]}
-        self.assertEqual(rows, {("CVE-2025-2000", "debian:12"), ("CVE-2025-1000", "rhel:8")})
+        self.assertEqual(rows, {("CVE-2025-2000", "debian:12"), ("CVE-2025-1000", "rhel:8"),
+                                ("CVE-2025-1000", "ubuntu:22.04")})
 
 
 if __name__ == "__main__":

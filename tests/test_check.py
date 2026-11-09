@@ -40,7 +40,7 @@ class TestCheck(unittest.TestCase):
              obs(cve="CVE-2024-0005", release="debian:12")]                  # other release: ignored
         found = evaluate("ubuntu:24.04", {"openssl": "3.0.13-0ubuntu3", "curl": "8.5.0-2ubuntu10.1"}, o, as_of)
         got = {(f.cve, f.state) for f in found}
-        self.assertEqual(got, {("CVE-2024-0001", "not-installed"), ("CVE-2024-0002", "no-fix-yet")})
+        self.assertEqual(got, {("CVE-2024-0001", "missing-fix"), ("CVE-2024-0002", "no-fix-yet")})
 
     def test_evaluate_rpm_epoch(self):
         o = [obs(release="rhel:9", fixed_version="1:3.0.7-28.el9")]
