@@ -55,10 +55,14 @@ def print_report(s: dict) -> None:
         if not m.get("n"):
             continue
         a, b = m["a_curve"], m["b_curve"]
-        print(f"  {k:34s} n={m['n']:5d}   {L[m['a']]:13s} {fmt_days(a.get('median')):>4s} "
+        print(f"  {k.split(',')[0]:34s} n={m['n']:5d}   {L[m['a']]:13s} {fmt_days(a.get('median')):>4s} "
               f"({fmt_days(a.get('median_lo'))}-{fmt_days(a.get('median_hi'))}) {fmt_pct(a.get('fixed_30')):>4s}   "
               f"{L[m['b']]:13s} {fmt_days(b.get('median')):>4s} ({fmt_days(b.get('median_lo'))}-{fmt_days(b.get('median_hi'))}) "
               f"{fmt_pct(b.get('fixed_30')):>4s}   log-rank p{'=' + format(m['p'], '.1g') if m['p'] > 0 else '<1e-300'}")
+        if "," in k:
+            print(f"  {'':34s} ^ same comparison, only CVEs published before {m['until']}")
+        else:
+            print(f"  {'':34s}   median follow-up {m['median_followup']} d")
     print("\n2. Same CVE, both fixed: who shipped first? (positive = second release later)\n")
     for k, v in s["pairs"].items():
         if v.get("n"):
@@ -87,9 +91,7 @@ def print_report(s: dict) -> None:
     print(f"\n8. Exploited CVEs with no fix in any package on a supported release: {len({r['cve'] for r in rows})} CVEs, "
           f"{len(rows)} (CVE, release) pairs")
     for row in rows:
-        pk = row["package"].split()
-        pk = " ".join(pk[:3]) + (f" +{len(pk) - 3}" if len(pk) > 3 else "")
-        print(f"  {L[row['release']]:14s} {row['cve']:16s} {pk:40s} public {row['days_open']} d")
+        print(f"  {L[row['release']]:14s} {row['cve']:16s} public {row['days_open']:4d} d   {row['package']}")
     print("\n* n/a: past the point where fewer than min(10, 5% of exposures) were still under observation, or never reached")
 
 
@@ -109,15 +111,16 @@ def write_outputs(s: dict) -> None:
     (REPO / "site").mkdir(exist_ok=True)
     (REPO / "site" / "data.json").write_text(json.dumps(clean, separators=(",", ":")))
     L = s["labels"]
+    m = s["matched"]["kernel debian:13 vs ubuntu:24.04"]
     svg = km_svg(
-        [{"title": "Actively exploited CVEs (CISA KEV), no browsers", "curves": s["kev"],
+        [{"title": f"Kernel CVEs both were exposed to (n={m['n']:,})",
+          "curves": {"debian:13": m["a_curve"], "ubuntu:24.04": m["b_curve"]},
+          "releases": ["debian:13", "ubuntu:24.04"], "xmax": 180, "ticks": [0, 30, 60, 90, 120, 150, 180]},
+         {"title": "Actively exploited CVEs (CISA KEV), no browsers", "curves": s["kev"],
           "releases": ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04", "rhel:9"], "xmax": 120,
-          "ticks": [0, 30, 60, 90, 120]},
-         {"title": "Kernel CVEs, main kernel package", "curves": s["kernel"],
-          "releases": ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04"], "xmax": 180,
-          "ticks": [0, 30, 60, 90, 120, 150, 180]}],
+          "ticks": [0, 30, 60, 90, 120]}],
         L, "How fast do distros ship security fixes?",
-        f"Kaplan-Meier share of exposures fixed, unfixed CVEs counted as censored. Data as of {s['as_of']}.")
+        f"Share fixed by days since disclosure (Kaplan-Meier; unfixed CVEs censored). Data as of {s['as_of']}.")
     (REPO / "assets").mkdir(exist_ok=True)
     (REPO / "assets" / "curves.svg").write_text(svg)
 

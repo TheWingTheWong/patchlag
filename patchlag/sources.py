@@ -58,6 +58,7 @@ def iter_osv(zpath: Path, prefixes: tuple[str, ...], only: set[str] | None = Non
     """Yield OSV records from an all.zip whose file names start with a prefix.
 
     `only` restricts to exact record ids (cheap: we never parse the rest).
+    Withdrawn records (the publisher retracted them) are skipped.
     """
     with zipfile.ZipFile(zpath) as zf:
         for name in zf.namelist():
@@ -65,7 +66,10 @@ def iter_osv(zpath: Path, prefixes: tuple[str, ...], only: set[str] | None = Non
                 continue
             if only is not None and name[:-5] not in only:
                 continue
-            yield json.loads(zf.read(name))
+            rec = json.loads(zf.read(name))
+            if rec.get("withdrawn"):
+                continue
+            yield rec
 
 
 def _fixed_versions(affected: dict) -> list[str]:

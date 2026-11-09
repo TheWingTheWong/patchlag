@@ -50,6 +50,7 @@ class Observation:
     fixed: Date | None = None
     advisory: str | None = None
     fixed_version: str = ""
+    state: str = ""          # tracker's own word: ignored, deferred, Will not fix, nodsa reason...
     date_source: str = ""    # "advisory" | "archive" (package reached users first) | "point-release"
     kev_added: Date | None = None
     extra: dict = field(default_factory=dict)

@@ -8,10 +8,10 @@ const COLOR = {
 };
 const ORDER = ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04", "rhel:8", "rhel:9", "rhel:10"];
 const DEFAULT_ON = new Set(["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04", "rhel:9"]);
-const XMAX = { kernel: 180, kev: 180 };
+const XMAX = { matched: 180, kernel: 180, kev: 180 };
 
 let S = null;
-let cohort = "kernel";
+let cohort = "matched";
 const on = new Set(DEFAULT_ON);
 const $ = (id) => document.getElementById(id);
 const pct = (x) => (x === null || x === undefined ? "n/a" : `${Math.round(x * 100)}%`);
@@ -72,12 +72,22 @@ function stepAt(curve, t) { // S(t) from [[t, s, lo, hi], ...]
   return s;
 }
 
+function curvesFor(c) {
+  if (c !== "matched") return S[c];
+  const m = S.matched["kernel debian:13 vs ubuntu:24.04"];
+  return { "debian:13": m.a_curve, "ubuntu:24.04": m.b_curve };
+}
+
 function render() {
-  const curves = S[cohort];
+  const curves = curvesFor(cohort);
   chips(curves);
-  $("charttitle").textContent = cohort === "kernel"
-    ? "Kernel CVEs (kernel.org CNA, since Feb 2024): share fixed in the main kernel package"
-    : "Actively exploited CVEs (CISA KEV), browsers excluded: share of (CVE, release) pairs fixed";
+  if (cohort === "matched") { on.add("debian:13"); on.add("ubuntu:24.04"); }
+  const mm = S.matched["kernel debian:13 vs ubuntu:24.04"];
+  $("charttitle").textContent = {
+    matched: `Same ${mm.n.toLocaleString()} kernel CVEs, published since Debian 13's release, that both were exposed to`,
+    kernel: "Kernel CVEs (kernel.org CNA, since Feb 2024): every CVE each release was exposed to",
+    kev: "Actively exploited CVEs (CISA KEV), browsers excluded: share of (CVE, release) pairs fixed",
+  }[cohort];
   $("chartsub").textContent = "Kaplan–Meier estimate; shaded band is the 95% confidence interval. CVEs still unfixed count as censored, not as fixed.";
   const rels = ORDER.filter((r) => on.has(r) && curves[r] && curves[r].curve);
   const box = $("chart");
@@ -165,10 +175,9 @@ function pairs() {
 
 function openList() {
   const rows = S.still_open_kev;
-  const short = (p) => { const a = p.split(" "); return a.length > 3 ? `${a.slice(0, 3).join(" ")} +${a.length - 3} more` : p; };
   $("open").innerHTML = rows.length ? `<table><thead><tr><th>CVE</th><th>release</th><th>packages</th>` +
     `<th>in KEV since</th><th>days public</th></tr></thead><tbody>` +
     rows.map((r) => `<tr><td><a href="https://nvd.nist.gov/vuln/detail/${r.cve}">${r.cve}</a></td>` +
-      `<td>${S.labels[r.release]}</td><td style="text-align:left">${short(r.package)}</td><td>${r.kev_added}</td>` +
+      `<td>${S.labels[r.release]}</td><td style="text-align:left">${r.package}</td><td>${r.kev_added}</td>` +
       `<td>${r.days_open.toLocaleString()}</td></tr>`).join("") + "</tbody></table>" : "<p>None.</p>";
 }

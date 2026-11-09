@@ -89,15 +89,19 @@ def build(root: Path, network: bool = True, log=print) -> tuple[list[Observation
             if pub is None or pub < rel.released:
                 diag["dropped_before_release"] += 1
                 continue
-            if distro == "ubuntu" and cve in triage and not rel_key.endswith(":pro"):
-                state = triage[cve].get(rel.version, {}).get(pkg, ["", ""])[0]
-                if state in ("needs-triage", "not-affected", "DNE"):
-                    diag["ubuntu_untriaged_or_not_affected"] += 1
-                    continue
+            state = st.get("state") or st.get("nodsa") or ""
+            if distro == "ubuntu" and cve in kev and not rel_key.endswith(":pro"):
+                # Exploited CVEs on Ubuntu must be in Canonical's tracker and
+                # triaged; a CVE with no tracker file at all counts as untriaged.
+                if cve in triage:
+                    state = triage[cve].get(rel.version, {}).get(pkg, ["needs-triage", ""])[0]
+                    if state in ("needs-triage", "not-affected", "DNE"):
+                        diag["ubuntu_untriaged_or_not_affected"] += 1
+                        continue
             o = Observation(
                 cohort="kev" if cve in kev else "kernel",
                 cve=cve, release=rel_key, package=pkg, published=pub, status="open",
-                kev_added=kev[cve]["added"] if cve in kev else None,
+                kev_added=kev[cve]["added"] if cve in kev else None, state=state,
             )
             if st["status"] == "fixed":
                 o.fixed_version = st.get("fixed_version", "")
@@ -141,7 +145,7 @@ def _in_scope(key: tuple[str, str, str], kev: dict, kernel: dict) -> bool:
 
 
 FIELDS = ["cohort", "cve", "release", "package", "published", "status", "fixed", "advisory", "date_source",
-          "fixed_version", "kev_added"]
+          "fixed_version", "kev_added", "state"]
 
 
 def write_csv(obs: list[Observation], path: Path) -> None:
@@ -161,7 +165,7 @@ def read_csv(path: Path) -> list[Observation]:
                 cohort=r["cohort"], cve=r["cve"], release=r["release"], package=r["package"],
                 published=parse_date(r["published"]), status=r["status"], fixed=parse_date(r["fixed"]),
                 advisory=r["advisory"] or None, fixed_version=r.get("fixed_version", ""),
-                date_source=r.get("date_source", ""),
+                date_source=r.get("date_source", ""), state=r.get("state", ""),
                 kev_added=parse_date(r["kev_added"]),
             ))
     return out

@@ -1,9 +1,13 @@
-"""Check a random sample of patchlag's joins against sources it does not use for that number.
+"""Check random samples of patchlag's joins against a second source.
 
-  A. Ubuntu status and fixed version (from the OSV export) vs the Ubuntu CVE Tracker
-     (git.launchpad.net/ubuntu-cve-tracker), Canonical's own triage files.
-  B. Debian fix dates (DSA via OSV, or debian-security upload via snapshot.debian.org) vs the
-     DSA list maintained in the security tracker's git repository (salsa.debian.org).
+  A. Ubuntu status and fixed version (from the OSV export) vs the Ubuntu CVE Tracker files
+     (git.launchpad.net/ubuntu-cve-tracker). Canonical generates its OSV records from these
+     files, so this checks patchlag's parsing and joins, not Canonical's data. Stratified:
+     half exploited-CVE rows outside the kernel, half kernel rows.
+  B. Debian fix dates taken from snapshot.debian.org (the day the fixed version reached
+     debian-security) vs the DSA list in the security tracker's git repository. Independent:
+     two different systems record the same event. Rows dated by a DSA are not sampled,
+     because the OSV DSA records are generated from that same list.
   C. RHEL fix dates (Red Hat Security Data API) vs the advisory's CSAF document.
   D. Not a check but a measurement: how many days Ubuntu's USN trails the package reaching
      -security/-updates, over every Ubuntu observation that has both dates.
@@ -72,13 +76,16 @@ def main() -> None:
     rng = random.Random(args.seed)
     obs = read_csv(REPO / "data" / "observations.csv")
     out = ["# Join verification", "",
-           f"Random samples (seed {args.seed}, n={args.n} per check), each compared with a source patchlag does not",
-           "use for that number. Re-run: `python bench/verify_joins.py`.", ""]
+           f"Random samples (seed {args.seed}, up to n={args.n} per check). See the module docstring of",
+           "`bench/verify_joins.py` for what each check can and cannot show. Re-run: `python bench/verify_joins.py`.", ""]
     summary = []
 
     # A. Ubuntu status/version vs Ubuntu CVE Tracker
     pool = [o for o in obs if o.release.startswith("ubuntu") and not o.release.endswith("pro") and o.status in ("fixed", "open")]
-    sample = rng.sample(pool, min(args.n, len(pool)))
+    kev_pool = [o for o in pool if o.kev_added and o.package != "linux"]
+    ker_pool = [o for o in pool if o.package == "linux"]
+    half = args.n // 2
+    sample = rng.sample(kev_pool, min(half, len(kev_pool))) + rng.sample(ker_pool, min(args.n - half, len(ker_pool)))
     uct = ubuntu_cve.statuses({o.cve for o in sample})
     rows, agree, known = [], 0, 0
     for o in sample:
@@ -91,15 +98,15 @@ def main() -> None:
             agree += ok
             verdict = "agree" if ok else "DISAGREE"
         rows.append(f"| {o.cve} | {o.release} | {o.package} | {o.status} {o.fixed_version} | {st} {note} | {verdict} |")
-    summary.append(f"| A. Ubuntu status + fixed version vs Ubuntu CVE Tracker | {agree}/{known} agree "
-                   f"({len(sample) - known} not in the tracker) |")
+    summary.append(f"| A. Ubuntu status + fixed version vs Ubuntu CVE Tracker files (join check; half exploited "
+                   f"non-kernel rows, half kernel) | {agree}/{known} agree ({len(sample) - known} not in the tracker) |")
     out_a = ["## A. Ubuntu status and fixed version vs Ubuntu CVE Tracker", "",
              "| CVE | release | package | patchlag (OSV) | Ubuntu CVE Tracker | verdict |", "|---|---|---|---|---|---|", *rows, ""]
 
     # B. Debian dates vs DSA list
     dsa = dsa_index()
-    pool = [o for o in obs if o.release.startswith("debian") and o.status == "fixed"
-            and (o.release, o.package, o.fixed_version) in dsa]
+    deb_fixed = [o for o in obs if o.release.startswith("debian") and o.status == "fixed"]
+    pool = [o for o in deb_fixed if o.date_source == "archive" and (o.release, o.package, o.fixed_version) in dsa]
     sample = rng.sample(pool, min(args.n, len(pool)))
     rows, diffs = [], []
     for o in sample:
@@ -107,9 +114,10 @@ def main() -> None:
         diffs.append((d - o.fixed).days)
         rows.append(f"| {o.cve} | {o.release} | {o.package} {o.fixed_version} | {o.fixed} ({o.date_source}) | {d} | {diffs[-1]:+d} |")
     within = sum(abs(x) <= 1 for x in diffs)
-    summary.append(f"| B. Debian fix date vs DSA list (salsa) | {within}/{len(diffs)} within 1 day; "
-                   f"{len(pool)} of {sum(1 for o in obs if o.release.startswith('debian') and o.status == 'fixed')} "
-                   f"Debian fixes have a DSA to compare with |")
+    pr = sum(1 for o in deb_fixed if o.date_source == "point-release")
+    summary.append(f"| B. Debian fix date from snapshot.debian.org vs DSA list (independent) | {within}/{len(diffs)} "
+                   f"within 1 day; {len(pool)} snapshot-dated fixes have a DSA to compare with; {pr} point-release "
+                   f"fixes have no second source |")
     out_b = ["## B. Debian fix dates vs the DSA list", "",
              "| CVE | release | package version | patchlag date (source) | DSA date | DSA minus patchlag (d) |",
              "|---|---|---|---|---|---:|", *rows, ""]

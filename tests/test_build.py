@@ -31,6 +31,8 @@ class TestBuild(unittest.TestCase):
             {"cveID": "CVE-2025-1000", "dateAdded": "2025-01-10", "vendorProject": "OpenSSL", "product": "OpenSSL"},
             {"cveID": "CVE-2025-2000", "dateAdded": "2025-03-01", "vendorProject": "Roundcube", "product": "Webmail"},
             {"cveID": "CVE-2020-9999", "dateAdded": "2021-01-01", "vendorProject": "Old", "product": "Thing"},
+            {"cveID": "CVE-2025-4000", "dateAdded": "2025-02-01", "vendorProject": "X", "product": "NoTrackerFile"},
+            {"cveID": "CVE-2025-5000", "dateAdded": "2025-02-01", "vendorProject": "Y", "product": "Withdrawn"},
         ]}))
         (root / "debian_tracker.json").write_text(json.dumps({
             "openssl": {"CVE-2025-1000": {"releases": {
@@ -59,6 +61,10 @@ class TestBuild(unittest.TestCase):
              "affected": [aff("Ubuntu:Pro:24.04:LTS", "roundcube", "1.6.5+dfsg-1ubuntu0.1~esm1")]},
             {"id": "UBUNTU-CVE-2025-3000", "published": "2025-02-10T00:00:00Z",
              "affected": [aff("Ubuntu:24.04:LTS", "linux"), aff("Ubuntu:24.04:LTS", "linux-aws")]},
+            {"id": "UBUNTU-CVE-2025-4000", "published": "2025-01-20T00:00:00Z",
+             "affected": [aff("Ubuntu:24.04:LTS", "golang-x-client")]},
+            {"id": "UBUNTU-CVE-2025-5000", "published": "2025-01-20T00:00:00Z", "withdrawn": "2025-03-01T00:00:00Z",
+             "affected": [aff("Ubuntu:24.04:LTS", "openssl")]},
             {"id": "USN-7200-1", "published": "2025-01-21T00:00:00Z", "upstream": ["CVE-2025-1000"],
              "affected": [aff("Ubuntu:24.04:LTS", "openssl", "3.0.13-0ubuntu3.4")]},
             {"id": "USN-7300-1", "published": "2025-03-05T00:00:00Z", "upstream": ["CVE-2025-2000"],
@@ -76,15 +82,16 @@ class TestBuild(unittest.TestCase):
                                   "release_date": "2025-01-30T00:00:00Z", "advisory": "RHSA-2025:200",
                                   "package": "openssl-1:3.0.7-20.el9_2"}],
             "package_state": [{"product_name": "Red Hat Enterprise Linux 8", "fix_state": "Affected", "package_name": "openssl"}]}))
-        for c in ("CVE-2025-2000", "CVE-2020-9999"):
+        for c in ("CVE-2025-2000", "CVE-2020-9999", "CVE-2025-4000", "CVE-2025-5000"):
             (root / "redhat" / f"{c}.json").write_text("{}")
         # Upload-date lookups the real build would make over the network.
         seen = {("linux", "6.1.120-1"): (Date(2024, 12, 1), "security")}
         p1 = mock.patch.object(B.snapshot, "first_seen", lambda want, network=True: {w: seen.get(w) for w in want})
         lp = {("openssl", "3.0.13-0ubuntu3.4"): (Date(2025, 1, 18), "published")}
         p2 = mock.patch.object(B.launchpad, "published", lambda want, network=True: {w: lp.get(w) for w in want})
-        triage = {"CVE-2025-1000": {"22.04": {"openssl3-compat": ["needs-triage", "", ""],
-                                              "openssl": ["needed", "", ""]}}}
+        triage = {"CVE-2025-1000": {"22.04": {"openssl3-compat": ["needs-triage", ""], "openssl": ["needed", ""]},
+                                    "24.04": {"openssl": ["released", "3.0.13-0ubuntu3.4"]}},
+                  "CVE-2025-4000": {}}   # no file in the Ubuntu CVE Tracker
         p3 = mock.patch.object(B.ubuntu_cve, "statuses", lambda cves, network=True: triage)
         for p in (p1, p2, p3):
             p.start()
@@ -124,7 +131,13 @@ class TestBuild(unittest.TestCase):
     def test_untriaged_ubuntu_entries_are_dropped(self):
         self.assertEqual(self.by[("CVE-2025-1000", "ubuntu:22.04", "openssl")].status, "open")
         self.assertNotIn(("CVE-2025-1000", "ubuntu:22.04", "openssl3-compat"), self.by)
-        self.assertEqual(self.diag["ubuntu_untriaged_or_not_affected"], 1)
+        self.assertEqual(self.by[("CVE-2025-1000", "ubuntu:22.04", "openssl")].state, "needed")
+        # A CVE Canonical's tracker has no file for is untriaged, not "open".
+        self.assertFalse(any(o.cve == "CVE-2025-4000" for o in self.obs))
+        self.assertEqual(self.diag["ubuntu_untriaged_or_not_affected"], 2)
+
+    def test_withdrawn_records_are_ignored(self):
+        self.assertFalse(any(o.cve == "CVE-2025-5000" for o in self.obs))
 
     def test_pro_track_is_separate(self):
         o = self.by[("CVE-2025-2000", "ubuntu:24.04:pro", "roundcube")]

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import dataclasses
+import datetime
 import statistics
 from collections import defaultdict
 
@@ -60,11 +62,10 @@ def per_cve(obs: list[Observation]) -> list[Observation]:
 def shift_point_releases(obs: list[Observation], days: int) -> list[Observation]:
     """Sensitivity check: Debian fixes dated by an upload that reached stable
     only through a point release get `days` added to their fix date."""
-    import dataclasses
     out = []
     for o in obs:
         if o.status == "fixed" and o.date_source == "point-release":
-            o = dataclasses.replace(o, fixed=o.fixed + __import__("datetime").timedelta(days=days))
+            o = dataclasses.replace(o, fixed=o.fixed + datetime.timedelta(days=days))
         out.append(o)
     return out
 
@@ -110,18 +111,24 @@ def curve(obs: list[Observation], as_of: Date, start: str = "published") -> dict
     return out
 
 
-def matched(obs: list[Observation], a: str, b: str, as_of: Date, by_cve: bool = False) -> dict:
+def matched(obs: list[Observation], a: str, b: str, as_of: Date, by_cve: bool = False,
+            until: Date | None = None) -> dict:
     """Both releases on the same footing: only CVEs published after both were
     released, that both trackers list as exposed at disclosure (fixed or still
     open, not fixed beforehand). Unfixed ones stay in, censored."""
     since = max(RELEASE_BY_KEY[a].released, RELEASE_BY_KEY[b].released)
     key = (lambda o: o.cve) if by_cve else (lambda o: (o.cve, o.package))
-    ea = {key(o): o for o in obs if o.release == a and o.status in ("fixed", "open") and o.published >= since}
-    eb = {key(o): o for o in obs if o.release == b and o.status in ("fixed", "open") and o.published >= since}
+    keep = lambda o, r: (o.release == r and o.status in ("fixed", "open") and o.published >= since
+                         and (until is None or o.published < until))
+    ea = {key(o): o for o in obs if keep(o, a)}
+    eb = {key(o): o for o in obs if keep(o, b)}
     common = ea.keys() & eb.keys()
     ca = curve([ea[k] for k in common], as_of)
     cb = curve([eb[k] for k in common], as_of)
-    out = {"a": a, "b": b, "since": since.isoformat(), "n": len(common), "a_curve": ca, "b_curve": cb}
+    follow = sorted((as_of - ea[k].published).days for k in common)
+    out = {"a": a, "b": b, "since": since.isoformat(), "until": until.isoformat() if until else None,
+           "n": len(common), "a_curve": ca, "b_curve": cb,
+           "median_followup": follow[len(follow) // 2] if follow else None}
     if common:
         chi2, p = logrank(ca["_durs"], ca["_evs"], cb["_durs"], cb["_evs"])
         out.update({"chi2": round(chi2, 1), "p": p})
@@ -131,7 +138,7 @@ def matched(obs: list[Observation], a: str, b: str, as_of: Date, by_cve: bool = 
 def cadence(obs: list[Observation], as_of: Date, days: int = 365) -> dict:
     """On how many distinct days did each release ship a kernel CVE fix in the
     last `days` days, and how long were the gaps between them?"""
-    start = as_of - __import__("datetime").timedelta(days=days)
+    start = as_of - datetime.timedelta(days=days)
     dates = defaultdict(set)
     for o in obs:
         if o.cohort == "kernel" and o.status == "fixed" and o.fixed >= start:
@@ -140,7 +147,7 @@ def cadence(obs: list[Observation], as_of: Date, days: int = 365) -> dict:
     for r, ds in dates.items():
         ds = sorted(ds)
         gaps = [(y - x).days for x, y in zip(ds, ds[1:])]
-        out[r] = {"fix_days": len(ds), "median_gap": statistics.median(gaps) if gaps else None,
+        out[r] = {"fix_days": len(ds), "median_gap": round(statistics.median(gaps)) if gaps else None,
                   "max_gap": max(gaps) if gaps else None}
     return out
 
@@ -205,7 +212,7 @@ def still_open(units: list[Observation], obs: list[Observation], as_of: Date, re
     pkgs = defaultdict(set)
     for o in obs:
         if not is_browser(o):
-            pkgs[(o.cve, o.release)].add(o.package)
+            pkgs[(o.cve, o.release)].add(f"{o.package} ({o.state})" if o.state else o.package)
     rows = []
     for o in cohort(units, "kev"):
         if o.status == "open" and o.release in releases:
@@ -238,6 +245,8 @@ def summarize(obs: list[Observation], as_of: Date, kev_meta: dict | None = None)
         "kev_browsers": by_release(browsers, MAIN_RELEASES, as_of),
         "matched": {
             "kernel debian:13 vs ubuntu:24.04": matched(ker, "debian:13", "ubuntu:24.04", as_of),
+            "kernel debian:13 vs ubuntu:24.04, published before 2026-08": matched(
+                ker, "debian:13", "ubuntu:24.04", as_of, until=Date(2026, 8, 1)),
             "kernel debian:12 vs ubuntu:24.04": matched(ker, "debian:12", "ubuntu:24.04", as_of),
             "kernel debian:12 vs ubuntu:22.04": matched(ker, "debian:12", "ubuntu:22.04", as_of),
             "kev debian:12 vs ubuntu:24.04": matched(kev, "debian:12", "ubuntu:24.04", as_of, by_cve=True),

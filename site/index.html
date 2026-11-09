@@ -20,7 +20,8 @@
   <section class="panel">
     <div class="controls" role="group" aria-label="Chart controls">
       <div class="seg" id="cohort">
-        <button data-c="kernel" class="on">Kernel CVEs</button>
+        <button data-c="matched" class="on">Kernel: Debian 13 vs Ubuntu 24.04</button>
+        <button data-c="kernel">Kernel CVEs, all releases</button>
         <button data-c="kev">Actively exploited (CISA KEV)</button>
       </div>
       <div class="chips" id="chips"></div>
@@ -39,7 +40,7 @@
 
   <section class="panel">
     <h2>Actively exploited CVEs with no fix shipped yet</h2>
-    <p class="sub">CISA KEV entries the distro's own tracker lists as affected (and, on Ubuntu, triaged) with no fix in any package. Browsers are excluded. Days counted from public disclosure.</p>
+    <p class="sub">CISA KEV entries the distro's own tracker lists as affected (and, on Ubuntu, present and triaged in Canonical's CVE tracker) with no fix in any package. Browsers are excluded. Days counted from public disclosure.</p>
     <div id="open"></div>
   </section>
 
