@@ -33,7 +33,7 @@ Python 3.10 or newer. No dependencies.
 
 ```sh
 git clone https://github.com/TheWingTheWong/patchlag && cd patchlag
-python3 -m patchlag report      # headline tables from the committed dataset, offline, ~2 s
+python3 -m patchlag report      # headline tables from the committed dataset, offline, a few seconds
 python3 -m patchlag build       # re-download every source (~1 GB) and recompute everything, ~15 min
 python3 -m unittest discover -s tests -t .
 ```
@@ -143,7 +143,8 @@ patchlag: data as of 2026-11-09  (104 exploited CVEs outside browsers, 34 in bro
 * n/a: past the point where fewer than min(10, 5% of exposures) were still under observation, or never reached
 ```
 
-"Exposures" are (CVE, release) pairs that the distro's own tracker lists as affected and still vulnerable on the day the
+The matched comparisons (section 1) and the per-release tables (sections 3 and 4) use different CVE sets, which is
+why Debian 13's kernel median is 12 days in one and 13 in the other. "Exposures" are (CVE, release) pairs that the distro's own tracker lists as affected and still vulnerable on the day the
 CVE went public. Ubuntu shows more kernel exposures than Debian because Debian already had more of the fixes before
 the CVEs were published (see "What is excluded").
 
@@ -161,8 +162,9 @@ the CVEs were published (see "What is excluded").
   long-term series, so Canonical backports each fix itself and runs it through its multi-week SRU testing cycle.
   patchlag measures the delay; it does not test that explanation.
 - **Both older releases stall.** Debian 12 starts fast but flattens: 81% fixed after a year, with 1,892 kernel CVEs
-  still open for bookworm. Ubuntu 22.04 flattens the same way, at 79% with 2,452 open. Bookworm left regular security support in June 2026 and is now maintained by Debian's LTS team,
-  which fixes fewer kernel CVEs; this is a support-phase effect as much as a speed one. Ubuntu 24.04 is slower, but by day 150 it has fixed a larger share than Debian 12.
+  still open for bookworm. Bookworm left regular security support in June 2026 and is now maintained by Debian's LTS
+  team, so this is a support-phase effect as much as a speed one. Ubuntu 22.04 flattens the same way, at 79% with
+  2,452 open. Ubuntu 24.04 starts slowly but keeps going and reaches 96% after a year.
 - **Exploited CVEs: smaller gap, small samples.** Browsers are left out (see below). On the 29 exploited CVEs both
   Debian 12 and Ubuntu 24.04 were exposed to, the medians are 9 and 22 days (log-rank p=0.03). Against RHEL 9 the
   differences are not significant: Debian 12 at 10 days vs RHEL 9 at 16 (n=31, p=0.2), and Ubuntu 24.04 at 35 vs
@@ -196,7 +198,8 @@ kernel.org │   OSV.dev exports:   Ubuntu UBUNTU-CVE records (status per releas
 - **Unit of analysis.** One observation is a (CVE, release, source package) that the distro's tracker lists as
   affected. Kernel CVEs use the main kernel package only: `linux` on Debian and Ubuntu, without Ubuntu's dozen
   cloud, OEM and HWE flavours. For exploited CVEs, kernel flavours and browsers are dropped and packages are collapsed
-  to one unit per (CVE, release), fixed when the release shipped its first fix. On Ubuntu, entries that Canonical's CVE
+  to one unit per (CVE, release), fixed when the release shipped its first fix, even if a sibling package (say
+  qtwebkit next to webkit2gtk) stays unfixed. On Ubuntu, entries that Canonical's CVE
   Tracker marks `needs-triage`, `not-affected` or `DNE` are dropped, and so are exploited CVEs the tracker has no
   file for (13 entries in all). Records their publisher has withdrawn are ignored everywhere.
 - **Matched comparisons** are the fair test between two releases. They use only CVEs published after both releases
