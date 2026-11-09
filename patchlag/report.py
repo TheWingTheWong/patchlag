@@ -123,7 +123,7 @@ def still_open(obs: list[Observation], as_of: Date, releases: list[str]) -> list
 
 
 def compare(c: dict, a: str, b: str) -> dict:
-    if a not in c or b not in c:
+    if "_durs" not in c.get(a, {}) or "_durs" not in c.get(b, {}):
         return {}
     chi2, p = logrank(c[a]["_durs"], c[a]["_evs"], c[b]["_durs"], c[b]["_evs"])
     return {"a": a, "b": b, "chi2": round(chi2, 2), "p": p}
