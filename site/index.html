@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>patchlag: how fast do Linux distros ship security fixes?</title>
+<meta name="description" content="Days from CVE disclosure to a shipped fix for Debian, Ubuntu and RHEL, for actively exploited CVEs (CISA KEV) and kernel CVEs. Survival curves with unfixed CVEs counted as censored.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <p class="kicker">patchlag · data as of <span id="asof">…</span></p>
+    <h1>How long until your distro ships the fix?</h1>
+    <p class="lede" id="lede">Loading…</p>
+  </header>
+
+  <section class="tiles" id="tiles" aria-label="Headline numbers"></section>
+
+  <section class="panel">
+    <div class="controls" role="group" aria-label="Chart controls">
+      <div class="seg" id="cohort">
+        <button data-c="kernel" class="on">Kernel CVEs</button>
+        <button data-c="kev">Actively exploited (CISA KEV)</button>
+      </div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <h2 id="charttitle"></h2>
+    <p class="sub" id="chartsub"></p>
+    <div class="chart" id="chart"></div>
+    <details class="tableview"><summary>Table view</summary><div id="table"></div></details>
+  </section>
+
+  <section class="panel">
+    <h2>Same CVE, same package: who shipped first?</h2>
+    <p class="sub">Only CVEs both releases fixed. Positive = the second release shipped later.</p>
+    <div id="pairs"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Actively exploited CVEs with no fix shipped yet</h2>
+    <p class="sub">CISA KEV entries the distro itself lists as affected and still unfixed in every package. Days counted from public disclosure.</p>
+    <div id="open"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Check a machine</h2>
+    <pre><code>git clone https://github.com/TheWingTheWong/patchlag &amp;&amp; cd patchlag
+python3 -m patchlag check</code></pre>
+    <p class="sub">Reads <code>/etc/os-release</code> and the installed source packages, then lists exploited CVEs whose fix you have not installed, and those your distro has not fixed at all. Python 3.10+, no dependencies.</p>
+  </section>
+
+  <section class="panel method">
+    <h2>How this is measured</h2>
+    <ul>
+      <li><b>Unit.</b> A (CVE, release, source package) the distro's own tracker lists as affected. Exploited CVEs are collapsed to one unit per (CVE, release): fixed when the release shipped its first fix, since distros split the same code into different packages (Ubuntu ships a dozen kernel flavours; Chromium is a .deb on Debian and a snap on Ubuntu).</li>
+      <li><b>Clock.</b> Starts at the CVE's public disclosure, ends when the fixed package reached the archive users pull from: <code>-security</code>/<code>-updates</code> on Ubuntu (Launchpad), <code>debian-security</code> on Debian (snapshot.debian.org), or the advisory date (USN, DSA, RHSA), whichever came first.</li>
+      <li><b>Unfixed is censored, not dropped.</b> A CVE still open has taken <i>at least</i> as long as it has been public. Kaplan–Meier curves use that; averages over fixed CVEs only would flatter slow distros.</li>
+      <li><b>Not counted:</b> fixes that shipped before disclosure (kernel CVEs are often assigned to fixes already released), CVEs published before a release existed, and Ubuntu Livepatch, which can patch a running kernel without a package update.</li>
+    </ul>
+    <p class="sub">Sources: CISA KEV, OSV.dev exports of Debian, Ubuntu and kernel.org advisories, the Debian security tracker, the Red Hat Security Data API, Launchpad, snapshot.debian.org. Code, data and every caveat: <a href="https://github.com/TheWingTheWong/patchlag">github.com/TheWingTheWong/patchlag</a>.</p>
+  </section>
+</main>
+<div class="tip" id="tip" role="status" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>

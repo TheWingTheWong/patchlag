@@ -9,14 +9,16 @@ from __future__ import annotations
 
 from html import escape
 
-SERIES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#6250d6"]
+# Same release -> colour map as the site: colour follows the release, never its rank.
+COLOR = {"debian:12": "#2a78d6", "ubuntu:22.04": "#eb6834", "rhel:9": "#1baf7a", "ubuntu:24.04": "#eda100",
+         "ubuntu:26.04": "#e87ba4", "rhel:8": "#008300", "debian:13": "#6250d6", "rhel:10": "#e34948"}
 INK, INK2, GRID, SURFACE = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb"
 
 
 def km_svg(panels: list[dict], labels: dict, title: str, subtitle: str, width: int = 1100) -> str:
     """panels: [{'title', 'curves': {release: summary}, 'releases': [...], 'xmax': days}]"""
     pw, ph = (width - 80) // len(panels), 360
-    top, left, bottom = 92, 54, 46
+    top, left, bottom = 112, 54, 46
     h = top + ph + bottom + 20
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{h}" viewBox="0 0 {width} {h}" '
            f'font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">',
@@ -25,7 +27,7 @@ def km_svg(panels: list[dict], labels: dict, title: str, subtitle: str, width: i
            f'<text x="24" y="58" font-size="14" fill="{INK2}">{escape(subtitle)}</text>']
     for pi, p in enumerate(panels):
         x0 = 24 + pi * (pw + 32) + left
-        w = pw - left - 120
+        w = pw - left - 175
         xmax = p["xmax"]
         sx = lambda t: x0 + min(t, xmax) / xmax * w
         sy = lambda s: top + s * ph  # s = still unfixed; plot share fixed rising
@@ -45,7 +47,7 @@ def km_svg(panels: list[dict], labels: dict, title: str, subtitle: str, width: i
             c = p["curves"].get(rel)
             if not c or "curve" not in c:
                 continue
-            color = SERIES[ri % len(SERIES)]
+            color = COLOR.get(rel, "#52514e")
             pts = [(0, 1.0)]
             for t, s, _, _ in c["curve"]:
                 if t > xmax:
