@@ -5,3 +5,4 @@ data/raw/
 .publish.json
 .DS_Store
 *.egg-info/
+brag-output/

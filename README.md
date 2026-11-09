@@ -1,5 +1,7 @@
 # patchlag
 
+[![Launch video](assets/launch.png)](assets/launch.mp4)
+
 **Live:** https://thewingthewong.github.io/patchlag/
 
 How many days pass between a CVE going public and your Linux distribution shipping the fix? patchlag answers that
