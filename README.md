@@ -23,8 +23,8 @@ For actively exploited CVEs the gap is smaller and the samples are small. On the
 ![Kaplan-Meier curves: share of CVEs fixed vs days since disclosure, per release](assets/curves.png)
 
 Why now: CVE-2026-98432, a use-after-free in the kernel's IPv4 TCP code, was disclosed on
-15 October. Debian 13 shipped the fix on 16 October and Debian 12 on 17 October. On 9 November it is still open on
-every supported Ubuntu release. patchlag asks whether that is one bad month or the usual pattern. For the kernel, it
+15 October. Debian 13 shipped the fix on 16 October and Debian 12 on 17 October. On 9 November no fix has reached
+users of any supported Ubuntu release; Canonical's tracker shows fixes for 22.04, 24.04 and 26.04 as `pending`, built but not yet released. patchlag asks whether that is one bad month or the usual pattern. For the kernel, it
 is the usual pattern.
 
 ## Quickstart
@@ -34,7 +34,6 @@ Python 3.10 or newer. No dependencies.
 ```sh
 git clone https://github.com/TheWingTheWong/patchlag && cd patchlag
 python3 -m patchlag report      # headline tables from the committed dataset, offline, ~2 s
-python3 -m patchlag check       # on a Debian/Ubuntu/RHEL box: which exploited CVEs is it exposed to?
 python3 -m patchlag build       # re-download every source (~1 GB) and recompute everything, ~15 min
 python3 -m unittest discover -s tests -t .
 ```
@@ -128,10 +127,10 @@ patchlag: data as of 2026-11-09  (104 exploited CVEs outside browsers, 34 in bro
   RHEL 9           23 of   39
   RHEL 10           5 of   12
 
-8. Exploited CVEs with no fix in any package on a supported release: 7 CVEs, 11 (CVE, release) pairs
+8. Exploited CVEs with no fix in any non-browser package on a supported release (tracker state in brackets): 7 CVEs, 11 (CVE, release) pairs
   Ubuntu 22.04   CVE-2023-32409   public 1235 d   qtwebkit-opensource-src (ignored) wpewebkit (ignored)
   Ubuntu 24.04   CVE-2023-43000   public  369 d   qtwebkit-opensource-src (ignored)
-  Debian 12      CVE-2026-3909    public  241 d   webkit2gtk wpewebkit (ignored)
+  Debian 12      CVE-2026-3909    public  241 d   webkit2gtk (end-of-life) wpewebkit (ignored)
   Ubuntu 22.04   CVE-2026-3909    public  241 d   qtwebkit-opensource-src (ignored) webkit2gtk (ignored) wpewebkit (ignored)
   Ubuntu 24.04   CVE-2026-3909    public  241 d   qtwebkit-opensource-src (ignored) webkit2gtk (deferred)
   Debian 12      CVE-2026-34197   public  216 d   activemq
@@ -148,22 +147,6 @@ patchlag: data as of 2026-11-09  (104 exploited CVEs outside browsers, 34 in bro
 CVE went public. Ubuntu shows more kernel exposures than Debian because Debian already had more of the fixes before
 the CVEs were published (see "What is excluded").
 
-`check`, run against the example package list in `examples/` (an Ubuntu 24.04 machine that last upgraded in
-mid-2025), first lines:
-
-```
-$ python3 -m patchlag check --os-release examples/ubuntu-24.04.os-release --packages examples/ubuntu-24.04.dpkg.txt
-ubuntu:24.04: 9 source packages installed; data as of 2026-11-09
-  missing-fix   CVE-2025-48384   git                  installed 1:2.43.0-1ubuntu7.1  ->  fix 1:2.43.0-1ubuntu7.3  (public 489 d, KEV since 2025-08-25)
-  missing-fix   CVE-2025-38352   linux                installed 6.8.0-71.71  ->  fix 6.8.0-87.88  (public 475 d, KEV since 2025-09-04)
-  missing-fix   CVE-2025-31277   webkit2gtk           installed 2.48.5-0ubuntu0.24.04.1  ->  fix 2.50.1-0ubuntu0.24.04.1  (public 467 d, KEV since 2026-03-20)
-  ...
-  no-fix-yet    CVE-2026-3909    webkit2gtk           installed 2.48.5-0ubuntu0.24.04.1  ->  no fix from the distro yet  (public 241 d, KEV since 2026-03-13)
-```
-
-`missing-fix` means the distro shipped a fix and this machine has not installed it. `no-fix-yet` means the distro has
-not shipped one. The command exits 1 when anything is `missing-fix`, so it can gate a cron job or a CI step.
-
 ## What the numbers say
 
 - **Kernel: Debian ships in days, Ubuntu in months.** The matched comparison takes CVEs published after both releases
@@ -177,8 +160,8 @@ not shipped one. The command exits 1 when anything is `missing-fix`, so it can g
   6.12 long-term series, where fixes arrive already backported. Ubuntu 24.04's 6.8 kernel is not an upstream
   long-term series, so Canonical backports each fix itself and runs it through its multi-week SRU testing cycle.
   patchlag measures the delay; it does not test that explanation.
-- **Debian 12 stalls.** It starts fast but flattens at about 76%: its tracker still lists 1,892 kernel CVEs as open
-  for bookworm. Bookworm left regular security support in June 2026 and is now maintained by Debian's LTS team,
+- **Both older releases stall.** Debian 12 starts fast but flattens: 81% fixed after a year, with 1,892 kernel CVEs
+  still open for bookworm. Ubuntu 22.04 flattens the same way, at 79% with 2,452 open. Bookworm left regular security support in June 2026 and is now maintained by Debian's LTS team,
   which fixes fewer kernel CVEs; this is a support-phase effect as much as a speed one. Ubuntu 24.04 is slower, but by day 150 it has fixed a larger share than Debian 12.
 - **Exploited CVEs: smaller gap, small samples.** Browsers are left out (see below). On the 29 exploited CVEs both
   Debian 12 and Ubuntu 24.04 were exposed to, the medians are 9 and 22 days (log-rank p=0.03). Against RHEL 9 the
@@ -189,11 +172,10 @@ not shipped one. The command exits 1 when anything is `missing-fix`, so it can g
 - **Browsers are fast where they are packaged.** Debian ships Chromium and Firefox ESR fixes for exploited CVEs in a
   median of 2 days, and RHEL 8 in 4. Ubuntu ships them as snaps, which its security tracker does not cover, so
   browsers are excluded from every cross-distro number above.
-- **7 exploited CVEs have no fix in any package** on a supported release (11 CVE-release pairs). ActiveMQ
-  (CVE-2026-34197) has been public for 216 days and is open on Debian 12 and 13. WebKitGTK (CVE-2026-3909, 241
-  days) is open on Debian 12 and marked `deferred` on Ubuntu 24.04 and `ignored` (will not fix) on 22.04. The list
-  shows each tracker's own state next to the package, so "nobody has shipped it yet" and "the distro decided not
-  to" stay distinguishable.
+- **7 exploited CVEs have no fix in any non-browser package** on a supported release (11 CVE-release pairs). The
+  tracker's own state is printed next to each package. ActiveMQ (CVE-2026-34197, public for 216 days) is plainly
+  open on Debian 12 and 13. For WebKitGTK (CVE-2026-3909, 241 days) the distros have mostly decided not to fix:
+  `end-of-life` on Debian 12 (whose Chromium did get the fix), `ignored` on Ubuntu 22.04 and `deferred` on 24.04.
 
 ## How it works
 
@@ -236,10 +218,6 @@ kernel.org │   OSV.dev exports:   Ubuntu UBUNTU-CVE records (status per releas
   a release that already had the fix was never exposed. 12,762 observations fall in this group, mostly Debian kernel
   ones, because Debian follows upstream stable closely. Counting them as day-0 fixes instead would make Debian's
   kernel median 0. They are reported, not plotted.
-- **Version comparison.** `check` needs to answer "is installed < fixed?". `patchlag/versions.py` implements dpkg's
-  ordering (deb-version(7)) and rpm's (rpmvercmp) from their specifications. It is tested against rpm's own test
-  vectors and with randomized total-order properties: antisymmetry, transitivity, and `~` sorting before everything.
-
 ### Verification
 
 `bench/verify_joins.py` checks random samples against a second source. What each check can show is spelled out,
@@ -247,8 +225,8 @@ because not every second source is independent (`bench/verify_joins.md`, seed 7,
 
 | check | independent? | result |
 |---|---|---|
-| Ubuntu status and fixed version (OSV export) vs Canonical's Ubuntu CVE Tracker files; half exploited non-kernel rows, half kernel | no: the OSV records are generated from these files, so this tests patchlag's parsing and joins | 30/30 agree |
-| Debian fix dates taken from snapshot.debian.org vs the DSA list in the security tracker's git repository | yes: two systems recording the same event | 30/30 within 1 day |
+| Ubuntu status and fixed version (OSV export) vs Canonical's Ubuntu CVE Tracker files; half exploited non-kernel rows, half kernel | no: the OSV records are generated from these files, so this tests patchlag's parsing and joins | 30/30 agree; on the 22 fixed rows, status and exact fixed version both match |
+| Debian fix dates taken from snapshot.debian.org vs the DSA list in the security tracker's git repository; half exploited non-kernel rows, half kernel | yes: two systems recording the same event | 30/30 within 1 day |
 | RHEL fix date (Security Data API) vs the RHSA's CSAF document | partly: both published by Red Hat | 30/30 within 1 day |
 | USN date minus the day the package reached `-security`/`-updates`, all 17,624 Ubuntu fixes with both | measurement, not a check | median +5 days |
 
@@ -258,15 +236,15 @@ sensitivity run instead.
 
 ## Design decisions and trade-offs
 
-- **Stdlib only.** The whole pipeline is plain Python: zip readers, joins, Kaplan-Meier, log-rank, version
-  comparison and the SVG chart. The numbers can be audited without trusting a stats package, and `check` runs on a
-  bare server.
+- **Stdlib only.** The whole pipeline is plain Python: zip readers, joins, Kaplan-Meier, log-rank and the SVG
+  chart. The numbers can be audited without trusting a stats package.
 - **Committed data, reproducible offline.** `data/observations.csv` (48,313 rows) holds every observation with its
   advisory, date source and fixed version, and `report` recomputes every table from it. Launchpad, snapshot and
   Ubuntu CVE Tracker lookups are cached in `data/*.json`, so a rebuild gives the same dates without hitting those
   services again.
-- **Daily refresh.** The Pages workflow rebuilds from the live sources every morning and publishes the site. If a
-  source is down, it falls back to the last committed data.
+- **Daily refresh.** The Pages workflow rebuilds from the live sources every morning and publishes the site, so the
+  site moves on while the numbers in this README stay a snapshot of 2026-11-09. If any source fails, the build stops
+  before writing the site data, and the last committed data is published instead.
 
 ## Limitations
 
@@ -286,7 +264,6 @@ sensitivity run instead.
   distro's own delay. For other CVEs, upstream's delay is part of the number.
 - **The OSV export of Debian advisories has no `linux` DSAs after March 2026.** Those fixes are dated from
   debian-security uploads instead, which match the DSA list (verification above).
-- **`check` reads installed packages, not the running kernel.** Reboot after a kernel update.
 
 ## Layout
 
@@ -300,8 +277,6 @@ patchlag/ubuntu_cve.py Ubuntu CVE Tracker triage state
 patchlag/build.py      the join -> data/observations.csv
 patchlag/survival.py   Kaplan-Meier, Greenwood/log-log intervals, log-rank
 patchlag/report.py     cohorts, curves, paired gaps, sensitivity runs
-patchlag/versions.py   dpkg and rpm version ordering
-patchlag/check.py      the machine check
 site/                  static site (vanilla JS), deployed to GitHub Pages
 bench/verify_joins.py  random samples checked against independent sources
 ```

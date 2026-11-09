@@ -17,7 +17,3 @@ jobs:
         run: python -m unittest discover -s tests -t . -v
       - name: headline numbers reproduce from the committed data
         run: python -m patchlag report
-      - name: check command on the example machine
-        run: |
-          python -m patchlag check --os-release examples/ubuntu-24.04.os-release \
-            --packages examples/ubuntu-24.04.dpkg.txt || test $? -eq 1

@@ -40,15 +40,8 @@
 
   <section class="panel">
     <h2>Actively exploited CVEs with no fix shipped yet</h2>
-    <p class="sub">CISA KEV entries the distro's own tracker lists as affected (and, on Ubuntu, present and triaged in Canonical's CVE tracker) with no fix in any package. Browsers are excluded. Days counted from public disclosure.</p>
+    <p class="sub">CISA KEV entries the distro's own tracker lists as affected (and, on Ubuntu, present and triaged in Canonical's CVE tracker) with no fix in any non-browser package. The tracker's own state is shown next to each package: <code>end-of-life</code>, <code>unimportant</code> and <code>ignored</code> mean the distro decided not to fix it. Days counted from public disclosure.</p>
     <div id="open"></div>
-  </section>
-
-  <section class="panel">
-    <h2>Check a machine</h2>
-    <pre><code>git clone https://github.com/TheWingTheWong/patchlag &amp;&amp; cd patchlag
-python3 -m patchlag check</code></pre>
-    <p class="sub">Reads <code>/etc/os-release</code> and the installed source packages, then lists exploited CVEs whose fix you have not installed, and those your distro has not fixed at all. Python 3.10+, no dependencies.</p>
   </section>
 
   <section class="panel method">

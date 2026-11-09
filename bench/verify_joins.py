@@ -87,7 +87,7 @@ def main() -> None:
     half = args.n // 2
     sample = rng.sample(kev_pool, min(half, len(kev_pool))) + rng.sample(ker_pool, min(args.n - half, len(ker_pool)))
     uct = ubuntu_cve.statuses({o.cve for o in sample})
-    rows, agree, known = [], 0, 0
+    rows, agree, known, fixed_rows, fixed_agree = [], 0, 0, 0, 0
     for o in sample:
         st, note = uct.get(o.cve, {}).get(o.release.split(":")[1], {}).get(o.package, ["(absent)", ""])
         if st == "(absent)":
@@ -96,10 +96,14 @@ def main() -> None:
             known += 1
             ok = (o.status == "fixed" and st == "released" and note == o.fixed_version) or (o.status == "open" and st in OPEN)
             agree += ok
+            if o.status == "fixed":
+                fixed_rows += 1
+                fixed_agree += ok
             verdict = "agree" if ok else "DISAGREE"
         rows.append(f"| {o.cve} | {o.release} | {o.package} | {o.status} {o.fixed_version} | {st} {note} | {verdict} |")
     summary.append(f"| A. Ubuntu status + fixed version vs Ubuntu CVE Tracker files (join check; half exploited "
-                   f"non-kernel rows, half kernel) | {agree}/{known} agree ({len(sample) - known} not in the tracker) |")
+                   f"non-kernel rows, half kernel) | {agree}/{known} agree, of which fixed rows (status and exact version) "
+                   f"{fixed_agree}/{fixed_rows}; {len(sample) - known} not in the tracker |")
     out_a = ["## A. Ubuntu status and fixed version vs Ubuntu CVE Tracker", "",
              "| CVE | release | package | patchlag (OSV) | Ubuntu CVE Tracker | verdict |", "|---|---|---|---|---|---|", *rows, ""]
 
@@ -107,7 +111,11 @@ def main() -> None:
     dsa = dsa_index()
     deb_fixed = [o for o in obs if o.release.startswith("debian") and o.status == "fixed"]
     pool = [o for o in deb_fixed if o.date_source == "archive" and (o.release, o.package, o.fixed_version) in dsa]
-    sample = rng.sample(pool, min(args.n, len(pool)))
+    # Stratified like A: half exploited non-kernel rows, half kernel rows.
+    kev_pool = [o for o in pool if o.kev_added and o.package != "linux"]
+    ker_pool = [o for o in pool if o.package == "linux"]
+    half = min(args.n // 2, len(kev_pool))
+    sample = rng.sample(kev_pool, half) + rng.sample(ker_pool, min(args.n - half, len(ker_pool)))
     rows, diffs = [], []
     for o in sample:
         d = dsa[(o.release, o.package, o.fixed_version)]
@@ -116,7 +124,8 @@ def main() -> None:
     within = sum(abs(x) <= 1 for x in diffs)
     pr = sum(1 for o in deb_fixed if o.date_source == "point-release")
     summary.append(f"| B. Debian fix date from snapshot.debian.org vs DSA list (independent) | {within}/{len(diffs)} "
-                   f"within 1 day; {len(pool)} snapshot-dated fixes have a DSA to compare with; {pr} point-release "
+                   f"within 1 day ({half} exploited non-kernel, {len(diffs) - half} kernel); {len(pool)} snapshot-dated "
+                   f"fixes have a DSA to compare with; {pr} point-release "
                    f"fixes have no second source |")
     out_b = ["## B. Debian fix dates vs the DSA list", "",
              "| CVE | release | package version | patchlag date (source) | DSA date | DSA minus patchlag (d) |",

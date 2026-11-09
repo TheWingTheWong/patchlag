@@ -2,7 +2,6 @@
 
   python -m patchlag build    fetch public data, join, write data/ + site/ + assets/
   python -m patchlag report   print the headline tables from data/observations.csv (offline)
-  python -m patchlag check    which exploited CVEs is *this* machine still exposed to?
 """
 
 from __future__ import annotations
@@ -88,7 +87,7 @@ def print_report(s: dict) -> None:
             g = gaps[r]
             print(f"  {L[r]:14s} {g['unfixed_at_listing']:4d} of {g['n']:4d}")
     rows = s["still_open_kev"]
-    print(f"\n8. Exploited CVEs with no fix in any package on a supported release: {len({r['cve'] for r in rows})} CVEs, "
+    print(f"\n8. Exploited CVEs with no fix in any non-browser package on a supported release (tracker state in brackets): {len({r['cve'] for r in rows})} CVEs, "
           f"{len(rows)} (CVE, release) pairs")
     for row in rows:
         print(f"  {L[row['release']]:14s} {row['cve']:16s} public {row['days_open']:4d} d   {row['package']}")
@@ -137,30 +136,6 @@ def cmd_report(args) -> None:
     print_report(s)
 
 
-def cmd_check(args) -> None:
-    from . import check
-    if args.os_release:
-        release = check.parse_os_release(Path(args.os_release).read_text())
-        text = Path(args.packages).read_text() if args.packages else ""
-        installed = (check.parse_rpm if release and release.startswith("rhel:") else check.parse_dpkg)(text)
-    else:
-        release, installed = check.gather()
-    if not release:
-        sys.exit("patchlag check: unsupported OS (needs Debian 12/13, Ubuntu 22.04/24.04/26.04 or RHEL 8/9/10)")
-    obs = read_csv(OBS)
-    as_of = Date.fromisoformat(json.loads(SUMMARY.read_text())["as_of"])
-    found = check.evaluate(release, installed, obs, as_of)
-    print(f"{release}: {len(installed)} source packages installed; data as of {as_of}")
-    if not found:
-        print("No known-exploited CVE applies to the installed versions.")
-        return
-    for f in found:
-        want = f"fix {f.fixed_version}" if f.fixed_version else "no fix from the distro yet"
-        print(f"  {f.state:13s} {f.cve:16s} {f.package:20s} installed {f.installed}  ->  {want}  "
-              f"(public {f.days_public} d, KEV since {f.kev_added})")
-    sys.exit(1 if any(f.state == "missing-fix" for f in found) else 0)
-
-
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(prog="patchlag", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -170,10 +145,6 @@ def main(argv=None) -> None:
     r = sub.add_parser("report", help="print headline numbers from the committed data")
     r.add_argument("--write", action="store_true", help="also rewrite summary.json, site data and chart")
     r.set_defaults(fn=cmd_report)
-    c = sub.add_parser("check", help="check this machine against exploited CVEs")
-    c.add_argument("--os-release", help="read this os-release file instead of /etc/os-release")
-    c.add_argument("--packages", help="dpkg-query / rpm output to use instead of running them")
-    c.set_defaults(fn=cmd_check)
     args = p.parse_args(argv)
     args.fn(args)
 

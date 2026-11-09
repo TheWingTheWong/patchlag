@@ -151,10 +151,14 @@ def debian_tracker(root: Path, cves: set[str] | None) -> dict[tuple[str, str, st
                 fv = r.get("fixed_version")
                 if r.get("status") == "resolved" and fv == "0":
                     continue
+                urgency = r.get("urgency", "")
                 out[(cve, f"debian:{ver}", pkg)] = {
                     "status": "fixed" if r.get("status") == "resolved" else "open",
                     "fixed_version": fv or "",
-                    "nodsa": r.get("nodsa_reason") or ("nodsa" if "nodsa" in r else ""),
+                    # Debian's word for "decided not to fix" lives in urgency
+                    # (end-of-life, unimportant) or the no-DSA reason (ignored, postponed).
+                    "nodsa": (urgency if urgency in ("end-of-life", "unimportant") else "")
+                             or r.get("nodsa_reason") or ("nodsa" if "nodsa" in r else ""),
                 }
     return out
 

@@ -18260,7 +18260,7 @@
   {
    "cve": "CVE-2026-3909",
    "release": "debian:12",
-   "package": "webkit2gtk wpewebkit (ignored)",
+   "package": "webkit2gtk (end-of-life) wpewebkit (ignored)",
    "published": "2026-03-13",
    "kev_added": "2026-03-13",
    "days_open": 241

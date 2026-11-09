@@ -5,8 +5,8 @@ Random samples (seed 7, up to n=30 per check). See the module docstring of
 
 | check | result |
 |---|---|
-| A. Ubuntu status + fixed version vs Ubuntu CVE Tracker files (join check; half exploited non-kernel rows, half kernel) | 30/30 agree (0 not in the tracker) |
-| B. Debian fix date from snapshot.debian.org vs DSA list (independent) | 30/30 within 1 day; 3555 snapshot-dated fixes have a DSA to compare with; 1464 point-release fixes have no second source |
+| A. Ubuntu status + fixed version vs Ubuntu CVE Tracker files (join check; half exploited non-kernel rows, half kernel) | 30/30 agree, of which fixed rows (status and exact version) 22/22; 0 not in the tracker |
+| B. Debian fix date from snapshot.debian.org vs DSA list (independent) | 30/30 within 1 day (15 exploited non-kernel, 15 kernel); 3555 snapshot-dated fixes have a DSA to compare with; 1464 point-release fixes have no second source |
 | C. RHEL fix date vs RHSA CSAF document | 30/30 within 1 day |
 | D. USN date minus the day the package reached -security/-updates | median +5 d over 17624 fixes; USN more than a day later in 13831 |
 
@@ -49,45 +49,41 @@ Random samples (seed 7, up to n=30 per check). See the module docstring of
 
 | CVE | release | package version | patchlag date (source) | DSA date | DSA minus patchlag (d) |
 |---|---|---|---|---|---:|
-| CVE-2026-74670 | debian:13 | linux 6.12.105-1 | 2026-08-25 (archive) | 2026-08-25 | +0 |
-| CVE-2026-31409 | debian:12 | linux 6.1.170-1 | 2026-05-01 (archive) | 2026-05-01 | +0 |
-| CVE-2026-31728 | debian:13 | linux 6.12.85-1 | 2026-04-30 (archive) | 2026-04-30 | +0 |
-| CVE-2026-23474 | debian:12 | linux 6.1.170-1 | 2026-05-01 (archive) | 2026-05-01 | +0 |
-| CVE-2026-89951 | debian:13 | linux 6.12.111-1 | 2026-09-29 (archive) | 2026-09-29 | +0 |
-| CVE-2026-99152 | debian:13 | linux 6.12.115-2 | 2026-11-02 (archive) | 2026-11-02 | +0 |
-| CVE-2026-23316 | debian:13 | linux 6.12.85-1 | 2026-04-30 (archive) | 2026-04-30 | +0 |
-| CVE-2026-63999 | debian:13 | linux 6.12.115-2 | 2026-11-02 (archive) | 2026-11-02 | +0 |
-| CVE-2026-80559 | debian:13 | linux 6.12.105-1 | 2026-08-25 (archive) | 2026-08-25 | +0 |
-| CVE-2026-23385 | debian:13 | linux 6.12.115-2 | 2026-11-02 (archive) | 2026-11-02 | +0 |
-| CVE-2026-89868 | debian:13 | linux 6.12.113-1 | 2026-10-16 (archive) | 2026-10-16 | +0 |
-| CVE-2026-23066 | debian:13 | linux 6.12.85-1 | 2026-04-30 (archive) | 2026-04-30 | +0 |
-| CVE-2026-90024 | debian:13 | linux 6.12.111-1 | 2026-09-29 (archive) | 2026-09-29 | +0 |
-| CVE-2026-64542 | debian:13 | linux 6.12.100-1 | 2026-07-31 (archive) | 2026-07-31 | +0 |
-| CVE-2026-89965 | debian:13 | linux 6.12.111-1 | 2026-09-29 (archive) | 2026-09-29 | +0 |
-| CVE-2026-98237 | debian:13 | linux 6.12.113-1 | 2026-10-16 (archive) | 2026-10-16 | +0 |
-| CVE-2026-93188 | debian:13 | linux 6.12.111-1 | 2026-09-29 (archive) | 2026-09-29 | +0 |
-| CVE-2026-31509 | debian:13 | linux 6.12.85-1 | 2026-04-30 (archive) | 2026-04-30 | +0 |
-| CVE-2025-40355 | debian:13 | linux 6.12.115-2 | 2026-11-02 (archive) | 2026-11-02 | +0 |
-| CVE-2026-90084 | debian:13 | linux 6.12.115-2 | 2026-11-02 (archive) | 2026-11-02 | +0 |
-| CVE-2026-90025 | debian:13 | linux 6.12.111-1 | 2026-09-29 (archive) | 2026-09-29 | +0 |
-| CVE-2026-90398 | debian:13 | linux 6.12.111-1 | 2026-09-29 (archive) | 2026-09-29 | +0 |
-| CVE-2026-31552 | debian:13 | linux 6.12.85-1 | 2026-04-30 (archive) | 2026-04-30 | +0 |
-| CVE-2026-74548 | debian:13 | linux 6.12.105-1 | 2026-08-25 (archive) | 2026-08-25 | +0 |
-| CVE-2025-39910 | debian:13 | linux 6.12.115-2 | 2026-11-02 (archive) | 2026-11-02 | +0 |
-| CVE-2026-89902 | debian:13 | linux 6.12.111-1 | 2026-09-29 (archive) | 2026-09-29 | +0 |
-| CVE-2026-97411 | debian:13 | linux 6.12.111-1 | 2026-09-29 (archive) | 2026-09-29 | +0 |
-| CVE-2026-31519 | debian:12 | linux 6.1.170-1 | 2026-05-01 (archive) | 2026-05-01 | +0 |
-| CVE-2026-89989 | debian:13 | linux 6.12.111-1 | 2026-09-29 (archive) | 2026-09-29 | +0 |
-| CVE-2026-31495 | debian:12 | linux 6.1.170-1 | 2026-05-01 (archive) | 2026-05-01 | +0 |
+| CVE-2026-60137 | debian:13 | wordpress 6.8.6+dfsg1-0+deb13u1 | 2026-07-23 (archive) | 2026-07-23 | +0 |
+| CVE-2025-31277 | debian:12 | webkit2gtk 2.50.1-1~deb12u1 | 2025-10-28 (archive) | 2025-10-28 | +0 |
+| CVE-2026-48710 | debian:12 | starlette 0.26.1-1+deb12u1 | 2026-05-27 (archive) | 2026-05-27 | +0 |
+| CVE-2025-24813 | debian:12 | tomcat10 10.1.34-0+deb12u2 | 2025-04-04 (archive) | 2025-04-05 | +1 |
+| CVE-2026-11645 | debian:13 | chromium 149.0.7827.102-1~deb13u1 | 2026-06-10 (archive) | 2026-06-10 | +0 |
+| CVE-2026-11645 | debian:12 | chromium 149.0.7827.102-1~deb12u1 | 2026-06-10 (archive) | 2026-06-10 | +0 |
+| CVE-2026-5281 | debian:12 | chromium 146.0.7680.177-1~deb12u1 | 2026-04-03 (archive) | 2026-04-02 | -1 |
+| CVE-2026-109619 | debian:13 | php8.4 8.4.27-1~deb13u1 | 2026-10-21 (archive) | 2026-10-21 | +0 |
+| CVE-2026-5281 | debian:13 | chromium 146.0.7680.177-1~deb13u1 | 2026-04-03 (archive) | 2026-04-02 | -1 |
+| CVE-2026-87902 | debian:13 | wordpress 6.8.10+dfsg1-0+deb13u1 | 2026-09-28 (archive) | 2026-09-28 | +0 |
+| CVE-2026-48710 | debian:13 | starlette 0.46.1-3+deb13u2 | 2026-05-27 (archive) | 2026-05-27 | +0 |
+| CVE-2026-97229 | debian:13 | ruby3.3 3.3.13-0+deb13u1 | 2026-11-07 (archive) | 2026-11-07 | +0 |
+| CVE-2026-3909 | debian:13 | webkit2gtk 2.54.0-1~deb13u1 | 2026-10-01 (archive) | 2026-10-01 | +0 |
+| CVE-2026-111497 | debian:13 | brotli 1.1.0-2+deb13u1 | 2026-10-23 (archive) | 2026-10-23 | +0 |
+| CVE-2026-85046 | debian:13 | chromium 152.0.7977.82-1~deb13u1 | 2026-09-05 (archive) | 2026-09-05 | +0 |
+| CVE-2026-90106 | debian:13 | linux 6.12.115-2 | 2026-11-02 (archive) | 2026-11-02 | +0 |
+| CVE-2026-90045 | debian:13 | linux 6.12.111-1 | 2026-09-29 (archive) | 2026-09-29 | +0 |
+| CVE-2026-90418 | debian:13 | linux 6.12.111-1 | 2026-09-29 (archive) | 2026-09-29 | +0 |
+| CVE-2026-31562 | debian:13 | linux 6.12.115-2 | 2026-11-02 (archive) | 2026-11-02 | +0 |
+| CVE-2026-74565 | debian:13 | linux 6.12.105-1 | 2026-08-25 (archive) | 2026-08-25 | +0 |
+| CVE-2025-40054 | debian:13 | linux 6.12.105-1 | 2026-08-25 (archive) | 2026-08-25 | +0 |
+| CVE-2026-89929 | debian:13 | linux 6.12.111-1 | 2026-09-29 (archive) | 2026-09-29 | +0 |
+| CVE-2026-97430 | debian:13 | linux 6.12.111-1 | 2026-09-29 (archive) | 2026-09-29 | +0 |
+| CVE-2026-31522 | debian:12 | linux 6.1.170-1 | 2026-05-01 (archive) | 2026-05-01 | +0 |
+| CVE-2026-90012 | debian:13 | linux 6.12.111-1 | 2026-09-29 (archive) | 2026-09-29 | +0 |
+| CVE-2026-31498 | debian:12 | linux 6.1.170-1 | 2026-05-01 (archive) | 2026-05-01 | +0 |
+| CVE-2026-90311 | debian:13 | linux 6.12.115-2 | 2026-11-02 (archive) | 2026-11-02 | +0 |
+| CVE-2026-31664 | debian:13 | linux 6.12.85-1 | 2026-04-30 (archive) | 2026-04-30 | +0 |
+| CVE-2026-89648 | debian:13 | linux 6.12.115-2 | 2026-11-02 (archive) | 2026-11-02 | +0 |
+| CVE-2026-93203 | debian:13 | linux 6.12.111-1 | 2026-09-29 (archive) | 2026-09-29 | +0 |
 
 ## C. RHEL fix dates vs CSAF
 
 | CVE | release | advisory | patchlag date | CSAF issued | diff (d) |
 |---|---|---|---|---|---:|
-| CVE-2023-5217 | rhel:9 | RHSA-2023:5539 | 2023-10-09 | 2023-10-09 | +0 |
-| CVE-2021-3560 | rhel:8 | RHSA-2021:2238 | 2021-06-03 | 2021-06-03 | +0 |
-| CVE-2026-53266 | rhel:8 | RHSA-2026:39083 | 2026-07-14 | 2026-07-14 | +0 |
-| CVE-2025-31277 | rhel:9 | RHSA-2025:18097 | 2025-10-15 | 2025-10-15 | +0 |
 | CVE-2023-32435 | rhel:9 | RHSA-2023:4201 | 2023-07-18 | 2023-07-18 | +0 |
 | CVE-2025-27363 | rhel:8 | RHSA-2025:8292 | 2025-05-29 | 2025-05-29 | +0 |
 | CVE-2023-44487 | rhel:8 | RHSA-2023:5837 | 2023-10-18 | 2023-10-18 | +0 |
@@ -102,7 +98,7 @@ Random samples (seed 7, up to n=30 per check). See the module docstring of
 | CVE-2022-26486 | rhel:8 | RHSA-2022:0818 | 2022-03-10 | 2022-03-10 | +0 |
 | CVE-2019-17026 | rhel:8 | RHSA-2020:0127 | 2020-01-16 | 2020-01-16 | +0 |
 | CVE-2023-44487 | rhel:9 | RHSA-2023:6120 | 2023-10-25 | 2023-10-25 | +0 |
-| CVE-2026-109619 | rhel:9 | RHSA-2026:87151 | 2026-10-21 | 2026-10-21 | +0 |
+| CVE-2026-111497 | rhel:9 | RHSA-2026:92492 | 2026-10-29 | 2026-10-29 | +0 |
 | CVE-2023-23529 | rhel:9 | RHSA-2023:0903 | 2023-02-22 | 2023-02-22 | +0 |
 | CVE-2026-3909 | rhel:8 | RHSA-2026:74084 | 2026-09-30 | 2026-09-30 | +0 |
 | CVE-2023-44487 | rhel:8 | RHSA-2023:5989 | 2023-10-23 | 2023-10-23 | +0 |
@@ -114,4 +110,8 @@ Random samples (seed 7, up to n=30 per check). See the module docstring of
 | CVE-2023-0266 | rhel:9 | RHSA-2023:1470 | 2023-03-27 | 2023-03-27 | +0 |
 | CVE-2025-24813 | rhel:8 | RHSA-2025:3683 | 2025-04-08 | 2025-04-08 | +0 |
 | CVE-2021-0920 | rhel:8 | RHSA-2022:0825 | 2022-03-10 | 2022-03-10 | +0 |
+| CVE-2025-43529 | rhel:9 | RHSA-2025:23700 | 2025-12-18 | 2025-12-18 | +0 |
+| CVE-2020-6819 | rhel:8 | RHSA-2020:1341 | 2020-04-07 | 2020-04-07 | +0 |
+| CVE-2026-31431 | rhel:8 | RHSA-2026:13577 | 2026-05-05 | 2026-05-05 | +0 |
+| CVE-2025-24813 | rhel:9 | RHSA-2025:3645 | 2025-04-07 | 2025-04-07 | +0 |
 

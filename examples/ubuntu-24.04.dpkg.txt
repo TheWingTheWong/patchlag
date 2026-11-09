@@ -1,9 +1,0 @@
-apache2 2.4.58-1ubuntu8.4 installed
-git 1:2.43.0-1ubuntu7.1 installed
-linux 6.8.0-71.71 installed
-openssl 3.0.13-0ubuntu3.5 installed
-php8.3 8.3.6-0ubuntu0.24.04.2 installed
-sudo 1.9.15p5-3ubuntu5.24.04.1 installed
-webkit2gtk 2.48.5-0ubuntu0.24.04.1 installed
-starlette 0.31.1-1 installed
-p7zip 16.02+dfsg-8 installed
