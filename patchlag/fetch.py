@@ -1,0 +1,59 @@
+"""Download the public inputs into a local cache (data/raw by default).
+
+Every source is a plain HTTPS file that needs no account or key. Files are
+only fetched when missing, so a rebuild is reproducible against a fixed
+snapshot; pass refresh=True to pull new copies.
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+import sys
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+OSV = "https://osv-vulnerabilities.storage.googleapis.com/{}/all.zip"
+
+SOURCES: dict[str, str] = {
+    "kev.json": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+    "debian_tracker.json": "https://security-tracker.debian.org/tracker/data/json",
+    "Debian.zip": OSV.format("Debian"),
+    "Ubuntu.zip": OSV.format("Ubuntu"),
+    "Red_Hat.zip": OSV.format("Red%20Hat"),
+    "AlmaLinux.zip": OSV.format("AlmaLinux"),
+    "Linux.zip": OSV.format("Linux"),
+}
+
+USER_AGENT = "patchlag/0.1 (+https://github.com/TheWingTheWong/patchlag)"
+
+
+def raw_dir() -> Path:
+    return Path(os.environ.get("PATCHLAG_RAW", Path(__file__).resolve().parent.parent / "data" / "raw"))
+
+
+def _download(url: str, dest: Path) -> None:
+    tmp = dest.with_suffix(dest.suffix + ".part")
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=600) as resp, open(tmp, "wb") as out:
+        shutil.copyfileobj(resp, out, length=1 << 20)
+    tmp.replace(dest)
+
+
+def fetch_all(refresh: bool = False, names: list[str] | None = None) -> Path:
+    root = raw_dir()
+    root.mkdir(parents=True, exist_ok=True)
+    todo = []
+    for name, url in SOURCES.items():
+        if names and name not in names:
+            continue
+        dest = root / name
+        if refresh or not dest.exists():
+            todo.append((url, dest))
+    if todo:
+        print(f"fetching {len(todo)} file(s) into {root}", file=sys.stderr)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for fut in [pool.submit(_download, u, d) for u, d in todo]:
+                fut.result()
+    return root
