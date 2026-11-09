@@ -78,9 +78,10 @@ class TestBuild(unittest.TestCase):
         for c in ("CVE-2025-2000", "CVE-2020-9999"):
             (root / "redhat" / f"{c}.json").write_text("{}")
         # Upload-date lookups the real build would make over the network.
-        seen = {("linux", "6.1.120-1"): Date(2024, 12, 1)}
+        seen = {("linux", "6.1.120-1"): (Date(2024, 12, 1), "security")}
         p1 = mock.patch.object(B.snapshot, "first_seen", lambda want, network=True: {w: seen.get(w) for w in want})
-        p2 = mock.patch.object(B.launchpad, "published", lambda want, network=True: {w: None for w in want})
+        lp = {("openssl", "3.0.13-0ubuntu3.4"): (Date(2025, 1, 18), "published")}
+        p2 = mock.patch.object(B.launchpad, "published", lambda want, network=True: {w: lp.get(w) for w in want})
         p1.start(); p2.start()
         self.addCleanup(p1.stop); self.addCleanup(p2.stop)
         self.obs, self.as_of, self.diag = B.build(root, network=False, log=lambda m: None)
@@ -95,9 +96,11 @@ class TestBuild(unittest.TestCase):
         self.assertEqual((o.status, o.advisory), ("fixed", "DSA-5900-1"))
         self.assertEqual(o.duration(self.as_of), (0, True))
 
-    def test_usn_date(self):
+    def test_archive_date_beats_later_usn(self):
+        # The package reached -security on the 18th; the USN came out on the 21st.
         o = self.by[("CVE-2025-1000", "ubuntu:24.04", "openssl")]
-        self.assertEqual((o.status, o.fixed, o.duration(self.as_of)), ("fixed", Date(2025, 1, 21), (14, True)))
+        self.assertEqual((o.status, o.fixed, o.advisory, o.date_source), ("fixed", Date(2025, 1, 18), "USN-7200-1", "archive"))
+        self.assertEqual(o.duration(self.as_of), (11, True))
 
     def test_rhel_main_stream_only(self):
         o = self.by[("CVE-2025-1000", "rhel:9", "openssl")]
@@ -130,7 +133,7 @@ class TestBuild(unittest.TestCase):
 
     def test_summary(self):
         s = report.summarize(self.obs, self.as_of)
-        self.assertEqual(s["kev"]["ubuntu:24.04"]["median"], 14)
+        self.assertEqual(s["kev"]["ubuntu:24.04"]["median"], 11)
         self.assertEqual(s["kernel"]["debian:12"]["pre_disclosure"], 1)
         self.assertEqual(s["kernel"]["debian:12"]["n"], 1)
         self.assertEqual(s["kev_listing_gap"]["ubuntu:24.04"], {"n": 1, "unfixed_at_listing": 1})

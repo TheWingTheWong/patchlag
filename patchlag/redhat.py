@@ -16,7 +16,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from .fetch import USER_AGENT
+from .fetch import USER_AGENT, retry
 from .model import parse_date
 
 API = "https://access.redhat.com/hydra/rest/securitydata/cve/{}.json"
@@ -44,7 +44,7 @@ def fetch(root: Path, cves: set[str]) -> Path:
     if todo:
         print(f"fetching {len(todo)} Red Hat CVE records", file=sys.stderr)
         with ThreadPoolExecutor(max_workers=4) as pool:
-            for f in [pool.submit(_get, c, cache / f"{c}.json") for c in todo]:
+            for f in [pool.submit(retry, _get, c, cache / f"{c}.json") for c in todo]:
                 f.result()
     return cache
 
@@ -83,7 +83,10 @@ def status(root: Path, cves: set[str], releases: set[str]) -> tuple[dict, dict]:
             m = PRODUCT.match(p.get("product_name", ""))
             if not m or f"rhel:{m.group(1)}" not in releases:
                 continue
-            key = (cve, f"rhel:{m.group(1)}", p.get("package_name", ""))
+            name = p.get("package_name", "")
+            if "/" in name:
+                continue  # module streams ("php:7.2/php") and flatpak/container images
+            key = (cve, f"rhel:{m.group(1)}", name)
             if p.get("fix_state") in OPEN_STATES and key not in st:
                 st[key] = {"status": "open", "state": p["fix_state"]}
     for v in fixes.values():

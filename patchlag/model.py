@@ -50,6 +50,7 @@ class Observation:
     fixed: Date | None = None
     advisory: str | None = None
     fixed_version: str = ""
+    date_source: str = ""    # "advisory" | "archive" (package reached users first) | "point-release"
     kev_added: Date | None = None
     extra: dict = field(default_factory=dict)
 

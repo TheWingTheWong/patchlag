@@ -61,11 +61,13 @@ def build(root: Path, network: bool = True, log=print) -> tuple[list[Observation
     as_of = max(d for idx in (deb_adv, ub_adv) for v in idx.values() for (d, _, _) in v)
     as_of = min(as_of, kev_released) if kev_released else as_of
 
-    # Fixes that no advisory dates: look up when the fixed version was uploaded.
-    deb_need = {(k[2], st["fixed_version"]) for k, st in deb_status.items()
-                if st["status"] == "fixed" and not deb_adv.get(k)}
+    # When did the fixed version reach the archive users pull from? An
+    # advisory can trail the package by days (Ubuntu kernels routinely reach
+    # -security/-updates several days before their USN), so the fix date is the
+    # earlier of the two. Fixes with no advisory at all are dated this way too.
+    deb_need = {(k[2], st["fixed_version"]) for k, st in deb_status.items() if st["status"] == "fixed"}
     ub_need = {(k[2], st["fixed_version"]) for k, st in ub_status.items()
-               if st["status"] == "fixed" and not ub_adv.get(k) and not k[1].endswith(":pro")}
+               if st["status"] == "fixed" and not k[1].endswith(":pro")}
     uploads = {"debian": snapshot.first_seen(deb_need, network=network),
                "ubuntu": launchpad.published(ub_need, network=network)}
 
@@ -87,13 +89,16 @@ def build(root: Path, network: bool = True, log=print) -> tuple[list[Observation
             )
             if st["status"] == "fixed":
                 o.fixed_version = st.get("fixed_version", "")
-                hit = _pick(advisories.get(key, []), st.get("fixed_version", ""))
+                hit = _pick(advisories.get(key, []), o.fixed_version)
+                up = uploads.get(distro, {}).get((pkg, o.fixed_version))
                 if hit:
-                    o.fixed, o.advisory = hit[0], hit[1]
+                    o.fixed, o.advisory, o.date_source = hit[0], hit[1], "advisory"
                     o.fixed_version = o.fixed_version or hit[2]
-                elif uploads.get(distro, {}).get((pkg, st["fixed_version"])):
-                    o.fixed = uploads[distro][(pkg, st["fixed_version"])]
-                    o.advisory = f"upload {st['fixed_version']}"
+                    if up and up[1] != "point-release" and up[0] < o.fixed:
+                        o.fixed, o.date_source = up[0], "archive"
+                elif up:
+                    o.fixed, o.advisory = up[0], ""
+                    o.date_source = "point-release" if up[1] == "point-release" else "archive"
                 else:
                     diag["fixed_undated"] += 1
                     continue
@@ -121,7 +126,8 @@ def _in_scope(key: tuple[str, str, str], kev: dict, kernel: dict) -> bool:
     return cve in kernel and pkg == KERNEL_PACKAGES.get(distro)
 
 
-FIELDS = ["cohort", "cve", "release", "package", "published", "status", "fixed", "advisory", "fixed_version", "kev_added"]
+FIELDS = ["cohort", "cve", "release", "package", "published", "status", "fixed", "advisory", "date_source",
+          "fixed_version", "kev_added"]
 
 
 def write_csv(obs: list[Observation], path: Path) -> None:
@@ -141,6 +147,7 @@ def read_csv(path: Path) -> list[Observation]:
                 cohort=r["cohort"], cve=r["cve"], release=r["release"], package=r["package"],
                 published=parse_date(r["published"]), status=r["status"], fixed=parse_date(r["fixed"]),
                 advisory=r["advisory"] or None, fixed_version=r.get("fixed_version", ""),
+                date_source=r.get("date_source", ""),
                 kev_added=parse_date(r["kev_added"]),
             ))
     return out

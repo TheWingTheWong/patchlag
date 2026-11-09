@@ -29,6 +29,21 @@ SOURCES: dict[str, str] = {
 USER_AGENT = "patchlag/0.1 (+https://github.com/TheWingTheWong/patchlag)"
 
 
+def retry(fn, *args, tries: int = 4, wait: float = 2.0):
+    """Call fn(*args), retrying network errors with exponential backoff."""
+    import time
+    import urllib.error
+    for i in range(tries):
+        try:
+            return fn(*args)
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            if isinstance(e, urllib.error.HTTPError) and e.code < 500 and e.code != 429:
+                raise
+            if i == tries - 1:
+                raise
+            time.sleep(wait * 2 ** i)
+
+
 def raw_dir() -> Path:
     return Path(os.environ.get("PATCHLAG_RAW", Path(__file__).resolve().parent.parent / "data" / "raw"))
 

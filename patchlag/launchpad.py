@@ -19,7 +19,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from .fetch import USER_AGENT
+from .fetch import USER_AGENT, retry
 from .model import Date
 
 API = ("https://api.launchpad.net/1.0/ubuntu/+archive/primary?ws.op=getPublishedSources"
@@ -48,9 +48,10 @@ def published(wanted: set[tuple[str, str]], network: bool = True) -> dict[tuple[
     missing = [w for w in sorted(wanted) if f"{w[0]} {w[1]}" not in cache]
     if missing and network:
         print(f"launchpad: {len(missing)} lookups", file=sys.stderr)
-        with ThreadPoolExecutor(max_workers=6) as pool:
-            for (pkg, ver), res in zip(missing, pool.map(lambda w: _lookup(*w), missing)):
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            for (pkg, ver), res in zip(missing, pool.map(lambda w: retry(_lookup, *w), missing)):
                 cache[f"{pkg} {ver}"] = res
         CACHE.parent.mkdir(parents=True, exist_ok=True)
         CACHE.write_text(json.dumps(dict(sorted(cache.items())), indent=0))
-    return {w: (Date.fromisoformat(cache[k]) if cache.get(k := f"{w[0]} {w[1]}") else None) for w in wanted}
+    return {w: ((Date.fromisoformat(cache[k]), "published") if cache.get(k := f"{w[0]} {w[1]}") else None)
+            for w in wanted}

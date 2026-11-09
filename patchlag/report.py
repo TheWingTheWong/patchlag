@@ -27,6 +27,39 @@ def cohort(obs: list[Observation], name: str) -> list[Observation]:
     raise ValueError(name)
 
 
+def per_cve(obs: list[Observation]) -> list[Observation]:
+    """Collapse packages: one unit per (CVE, release), fixed when the release
+    shipped its first fix for that CVE. Distros split the same upstream code
+    into different package sets (Ubuntu has a dozen kernel flavours, Debian
+    ships chromium as a .deb, Ubuntu as a snap), so package counts are not
+    comparable across distros; "did this release ship a fix" is."""
+    groups: dict[tuple[str, str], list[Observation]] = defaultdict(list)
+    for o in obs:
+        groups[(o.cve, o.release)].append(o)
+    out = []
+    for (cve, rel), os_ in groups.items():
+        fixed = [o for o in os_ if o.status in ("fixed", "pre")]
+        if fixed:
+            best = min(fixed, key=lambda o: o.fixed)
+        else:
+            best = os_[0]
+        out.append(best)
+    out.sort(key=lambda o: (o.release, o.cve))
+    return out
+
+
+def shift_point_releases(obs: list[Observation], days: int) -> list[Observation]:
+    """Sensitivity check: Debian fixes dated by an upload that reached stable
+    only through a point release get `days` added to their fix date."""
+    import dataclasses
+    out = []
+    for o in obs:
+        if o.status == "fixed" and o.date_source == "point-release":
+            o = dataclasses.replace(o, fixed=o.fixed + __import__("datetime").timedelta(days=days))
+        out.append(o)
+    return out
+
+
 def curve(obs: list[Observation], as_of: Date, start: str = "published") -> dict:
     """KM summary for one group. 'pre' observations (fixed before the clock
     started) are reported as a share and kept out of the curve."""
@@ -77,11 +110,12 @@ def kev_listing_gap(obs: list[Observation]) -> dict:
     return out
 
 
-def paired(obs: list[Observation], a: str, b: str, as_of: Date) -> dict:
+def paired(obs: list[Observation], a: str, b: str, as_of: Date, by_cve: bool = False) -> dict:
     """Same CVE, same source package, both releases exposed and both fixed:
     how many days later did b ship than a?"""
-    fa = {(o.cve, o.package): o for o in obs if o.release == a and o.status == "fixed"}
-    fb = {(o.cve, o.package): o for o in obs if o.release == b and o.status == "fixed"}
+    key = (lambda o: o.cve) if by_cve else (lambda o: (o.cve, o.package))
+    fa = {key(o): o for o in obs if o.release == a and o.status == "fixed"}
+    fb = {key(o): o for o in obs if o.release == b and o.status == "fixed"}
     diffs = [(fb[k].fixed - fa[k].fixed).days for k in fa.keys() & fb.keys()]
     if not diffs:
         return {"n": 0}
@@ -111,11 +145,15 @@ def leader_lag(obs: list[Observation], releases: list[str]) -> dict:
     return out
 
 
-def still_open(obs: list[Observation], as_of: Date, releases: list[str]) -> list[dict]:
+def still_open(units: list[Observation], obs: list[Observation], as_of: Date, releases: list[str]) -> list[dict]:
+    """Exploited CVEs for which a release has shipped no fix in any package."""
+    pkgs = defaultdict(set)
+    for o in obs:
+        pkgs[(o.cve, o.release)].add(o.package)
     rows = []
-    for o in cohort(obs, "kev"):
+    for o in cohort(units, "kev"):
         if o.status == "open" and o.release in releases:
-            rows.append({"cve": o.cve, "release": o.release, "package": o.package,
+            rows.append({"cve": o.cve, "release": o.release, "package": " ".join(sorted(pkgs[(o.cve, o.release)])),
                          "published": o.published.isoformat(), "kev_added": o.kev_added.isoformat(),
                          "days_open": (as_of - o.published).days})
     rows.sort(key=lambda r: (-r["days_open"], r["release"], r["cve"]))
@@ -130,7 +168,7 @@ def compare(c: dict, a: str, b: str) -> dict:
 
 
 def summarize(obs: list[Observation], as_of: Date, kev_meta: dict | None = None) -> dict:
-    kev = cohort(obs, "kev")
+    kev = per_cve(cohort(obs, "kev"))
     ker = cohort(obs, "kernel")
     kev_curves = by_release(kev, MAIN_RELEASES + PRO_RELEASES, as_of)
     ker_curves = by_release(ker, MAIN_RELEASES, as_of)
@@ -139,23 +177,30 @@ def summarize(obs: list[Observation], as_of: Date, kev_meta: dict | None = None)
         "labels": {k: RELEASE_BY_KEY[k].label for k in RELEASE_BY_KEY},
         "kev": kev_curves,
         "kev_from_listing": by_release(kev, MAIN_RELEASES, as_of, start="kev"),
-        "kev_listing_gap": kev_listing_gap(obs),
+        "kev_listing_gap": kev_listing_gap(kev),
         "kernel": ker_curves,
+        "kernel_point_release_plus60": {
+            r: {k: v for k, v in c.items() if not k.startswith("_") and k != "curve"}
+            for r, c in by_release(shift_point_releases(ker, 60), MAIN_RELEASES, as_of).items()},
+        "kev_point_release_plus60": {
+            r: {k: v for k, v in c.items() if not k.startswith("_") and k != "curve"}
+            for r, c in by_release(per_cve(shift_point_releases(cohort(obs, "kev"), 60)), MAIN_RELEASES, as_of).items()},
         "kernel_leader_lag": leader_lag(ker, MAIN_RELEASES),
         "kev_leader_lag": leader_lag(kev, MAIN_RELEASES),
         "pairs": {
             "kernel debian:12 vs ubuntu:24.04": paired(ker, "debian:12", "ubuntu:24.04", as_of),
             "kernel debian:13 vs ubuntu:24.04": paired(ker, "debian:13", "ubuntu:24.04", as_of),
             "kernel ubuntu:24.04 vs ubuntu:22.04": paired(ker, "ubuntu:24.04", "ubuntu:22.04", as_of),
-            "kev debian:12 vs ubuntu:24.04": paired(kev, "debian:12", "ubuntu:24.04", as_of),
-            "kev debian:12 vs rhel:9": paired(kev, "debian:12", "rhel:9", as_of),
-            "kev ubuntu:22.04 vs rhel:9": paired(kev, "ubuntu:22.04", "rhel:9", as_of),
+            "kev debian:12 vs ubuntu:24.04": paired(kev, "debian:12", "ubuntu:24.04", as_of, by_cve=True),
+            "kev debian:12 vs rhel:9": paired(kev, "debian:12", "rhel:9", as_of, by_cve=True),
+            "kev ubuntu:22.04 vs rhel:9": paired(kev, "ubuntu:22.04", "rhel:9", as_of, by_cve=True),
         },
         "logrank": {
             "kernel debian:12 vs ubuntu:24.04": compare(ker_curves, "debian:12", "ubuntu:24.04"),
             "kev debian:12 vs ubuntu:24.04": compare(kev_curves, "debian:12", "ubuntu:24.04"),
         },
-        "still_open_kev": still_open(obs, as_of, MAIN_RELEASES),
+        "still_open_kev": still_open(kev, cohort(obs, "kev"), as_of, MAIN_RELEASES),
+        "kev_packages": by_release(cohort(obs, "kev"), MAIN_RELEASES, as_of),
         "counts": {"observations": len(obs), "kev_cves": len({o.cve for o in kev}),
                    "kernel_cves": len({o.cve for o in ker})},
     }
