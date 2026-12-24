@@ -24,8 +24,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from patchlag import fedora, sources  # noqa: E402
+from patchlag import fedora, sources, upstream_kernel  # noqa: E402
 from patchlag.build import read_csv  # noqa: E402
+from patchlag.distros import RELEASE_BY_KEY  # noqa: E402
 from patchlag.fetch import USER_AGENT, raw_dir, retry  # noqa: E402
 from patchlag.model import Date  # noqa: E402
 
@@ -33,7 +34,7 @@ REPO = Path(__file__).resolve().parent.parent
 CHANGELOG = "https://cdn.kernel.org/pub/linux/kernel/v{}.x/ChangeLog-{}"
 
 
-def changelog(v: fedora.Version) -> str:
+def changelog(v: upstream_kernel.Version) -> str:
     name = ".".join(map(str, v if v[2] else v[:2]))
     req = urllib.request.Request(CHANGELOG.format(v[0], name), headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=120) as r:
@@ -42,12 +43,12 @@ def changelog(v: fedora.Version) -> str:
 
 def check_commits(obs, ranges, as_of, n, rng):
     zf = zipfile.ZipFile(raw_dir() / "Linux.zip")
-    builds = fedora.kernels(network=False)
+    builds = fedora.kernels([], network=False)
     pool = [o for o in obs if o.release.startswith("fedora") and o.status == "fixed"]
     todo = []
     for o in rng.sample(pool, min(n, len(pool))):
-        rel = sources.RELEASE_BY_KEY[o.release]
-        tl = fedora.timeline(builds[rel.version], rel.released, as_of)
+        rel = RELEASE_BY_KEY[o.release]
+        tl = upstream_kernel.timeline(builds[rel.version], rel.released, as_of)
         i = next(i for i, k in enumerate(tl) if k[2] == o.fixed_version)
         old, new = tl[i - 1][1], tl[i][1]
         upstream = next(hi for lo, hi in ranges[o.cve] if lo <= old and hi and old < hi)
@@ -73,7 +74,7 @@ def check_debian(obs, ranges):
     for k, v in seen.items():
         pkg, ver = k.split(" ", 1)
         if pkg == "linux" and ver.startswith("6.12.") and v.endswith("security") and "~" not in ver:
-            ups.append((Date.fromisoformat(v.split()[0]), fedora.parse_version(ver), ver, ""))
+            ups.append((Date.fromisoformat(v.split()[0]), upstream_kernel.parse_version(ver), ver, ""))
     tl = []
     for row in sorted(ups):
         if not tl or row[1] > tl[-1][1]:
@@ -82,7 +83,7 @@ def check_debian(obs, ranges):
     for o in obs:
         if o.release != "debian:13" or o.cohort != "kernel" or o.published < tl[0][0] or o.cve not in ranges:
             continue
-        st, k = fedora.exposure(tl, o.published, ranges[o.cve])
+        st, k = upstream_kernel.exposure(tl, o.published, ranges[o.cve])
         if st == "fixed" and (o.published - k[0]).days > 1:
             st = "pre"
         table[(o.status, st)] += 1

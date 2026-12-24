@@ -1,22 +1,16 @@
 "use strict";
 // patchlag site: everything is drawn from data.json, produced by `python -m patchlag build`.
 
-// Colour follows the release, never its rank (validated categorical slots).
-const COLOR = {
-  "debian:12": "#2a78d6", "ubuntu:22.04": "#eb6834", "rhel:9": "#1baf7a", "ubuntu:24.04": "#eda100",
-  "ubuntu:26.04": "#e87ba4", "rhel:8": "#008300", "debian:13": "#6250d6", "rhel:10": "#e34948",
-  "fedora:44": "#0f8ea3", "fedora:45": "#7d6149",
-};
-const ORDER = ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04", "rhel:8", "rhel:9", "rhel:10",
-  "fedora:44", "fedora:45"];
-const DEFAULT_ON = new Set(["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04", "rhel:9", "fedora:44"]);
+// Colour follows the release, never its rank. Order, colours and which releases start
+// switched on come from the distro modules (patchlag/distros/), through data.json.
+let COLOR = {}, ORDER = [];
+const on = new Set();
 const XMAX = { matched: 180, fedora: 60, kernel: 180, kev: 180 };
 // Tabs that compare a fixed set of releases on the same CVEs: every one of them is always drawn.
 const FIXED = { matched: ["debian:13", "ubuntu:24.04"], fedora: ["fedora:44", "debian:13", "ubuntu:26.04"] };
 
 let S = null;
 let cohort = "matched";
-const on = new Set(DEFAULT_ON);
 const $ = (id) => document.getElementById(id);
 const pct = (x) => (x === null || x === undefined ? "n/a" : `${Math.round(x * 100)}%`);
 const days = (x) => (x === null || x === undefined ? "not reached" : `${x} d`);
@@ -24,6 +18,9 @@ const days = (x) => (x === null || x === undefined ? "not reached" : `${x} d`);
 fetch("data.json").then((r) => r.json()).then((d) => { S = d; init(); });
 
 function init() {
+  ORDER = S.releases.map((r) => r.key);
+  COLOR = Object.fromEntries(S.releases.map((r) => [r.key, r.color]));
+  S.releases.filter((r) => r.on).forEach((r) => on.add(r.key));
   $("asof").textContent = S.as_of;
   const m = S.matched["kernel debian:13 vs ubuntu:24.04"], mk = S.matched["kev debian:12 vs ubuntu:24.04"];
   const p = S.pairs["kernel debian:13 vs ubuntu:24.04"];

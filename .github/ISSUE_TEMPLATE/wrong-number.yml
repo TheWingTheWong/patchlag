@@ -1,0 +1,34 @@
+name: A number looks wrong
+description: A date, a state or a total that does not match what the distro says
+title: "Wrong number: "
+labels: ["data"]
+body:
+  - type: input
+    id: cve
+    attributes:
+      label: CVE
+      description: One example is enough. For a total or a median, say which one.
+      placeholder: CVE-2026-12345
+    validations:
+      required: true
+  - type: input
+    id: release
+    attributes:
+      label: Release and package
+      placeholder: Ubuntu 24.04, linux
+    validations:
+      required: true
+  - type: textarea
+    id: ours
+    attributes:
+      label: What patchlag says
+      description: The row from data/observations.csv, or what the site shows and its "data as of" date.
+    validations:
+      required: true
+  - type: textarea
+    id: theirs
+    attributes:
+      label: What you think is right, and where that comes from
+      description: Please include a link to the tracker, advisory, changelog or package page.
+    validations:
+      required: true
