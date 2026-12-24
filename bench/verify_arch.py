@@ -18,6 +18,7 @@ import random
 import re
 import sys
 import tarfile
+import urllib.error
 import urllib.request
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -40,10 +41,20 @@ def get(url: str) -> bytes:
         return r.read()
 
 
-def in_core(day: Date) -> str:
-    """Version of `linux` in that day's copy of the core database."""
-    db = tarfile.open(fileobj=io.BytesIO(retry(get, f"https://archive.archlinux.org/repos/{day:%Y/%m/%d}/core/os/x86_64/core.db")))
-    return next(m[1] for n in db.getnames() if (m := re.fullmatch(r"linux-(\d[^/]*)", n)))
+def in_core(day: Date, step: int) -> tuple[str, Date]:
+    """(version of `linux`, day) from that day's copy of the core database. The Archive has no copy
+    for some days; then the next one in the direction of `step`, which makes the test looser, not wrong."""
+    for _ in range(40):
+        try:
+            raw = get(f"https://archive.archlinux.org/repos/{day:%Y/%m/%d}/core/os/x86_64/core.db")
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+            day += timedelta(days=step)
+            continue
+        db = tarfile.open(fileobj=io.BytesIO(raw))
+        return next(m[1] for n in db.getnames() if (m := re.fullmatch(r"linux-(\d[^/]*)", n))), day
+    raise RuntimeError(f"no copy of the core database around {day}")
 
 
 def changelog(v) -> str:
@@ -70,24 +81,24 @@ def main() -> None:
         commits = [e["fixed"] for x in json.loads(zf.read(o.cve + ".json"))["affected"] for g in x["ranges"]
                    if g["type"] == "GIT" for e in g["events"] if "fixed" in e]
         todo.append((o, old, new, up, commits))
-    days = sorted({o.fixed + timedelta(days=k) for o in pick for k in (-2, 1)})
+    days = sorted({(o.fixed + timedelta(days=k), -1 if k < 0 else 1) for o in pick for k in (-2, 1)})
     ups = sorted({t[3] for t in todo})
     with ThreadPoolExecutor(max_workers=4) as pool:
-        core = dict(zip(days, pool.map(in_core, days)))
+        core = dict(zip(days, pool.map(lambda d: retry(in_core, *d), days)))
         logs = dict(zip(ups, pool.map(changelog, ups)))
     dates = fixes = 0
     rows = []
     for o, old, new, up, commits in todo:
-        before, after = core[o.fixed - timedelta(days=2)], core[o.fixed + timedelta(days=1)]
+        (before, d0), (after, d1) = core[(o.fixed - timedelta(days=2), -1)], core[(o.fixed + timedelta(days=1), 1)]
         d = upstream_kernel.parse_version(before) < new <= upstream_kernel.parse_version(after)
         c = old < up <= new and any("commit " + x in logs[up] for x in commits)
         dates += d
         fixes += c
-        rows.append(f"| {o.cve} | {o.fixed_version} | {o.fixed} | {before} | {after} | {'yes' if d else 'NO'} | {'yes' if c else 'NO'} |")
+        rows.append(f"| {o.cve} | {o.fixed_version} | {o.fixed} | {before} ({d0:%m-%d}) | {after} ({d1:%m-%d}) | {'yes' if d else 'NO'} | {'yes' if c else 'NO'} |")
     text = (f"# Arch check, data from {as_of}\n\nWritten by `python bench/verify_arch.py --n {a.n} --seed {a.seed}`.\n\n"
             f"- Dates that match the daily `core` database: **{dates}/{len(todo)}**\n"
             f"- Fix commits found in the right kernel.org ChangeLog: **{fixes}/{len(todo)}**\n\n"
-            "| CVE | credited kernel | date | core 2 days before | core 1 day after | date ok | commit ok |\n|---|---|---|---|---|---|---|\n"
+            "| CVE | credited kernel | date | core before (copy of) | core after (copy of) | date ok | commit ok |\n|---|---|---|---|---|---|---|\n"
             + "\n".join(rows) + "\n")
     (REPO / "bench" / "verify_arch.md").write_text(text)
     print(text)

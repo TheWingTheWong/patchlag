@@ -7,6 +7,7 @@ Usage: python tests/sanity.py SITE COMMITTED_SUMMARY   (reads the committed file
 """
 
 import json
+import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -29,6 +30,10 @@ def problems(site: Path, old: dict) -> list[str]:
             bad.append(f"no main kernel for {system}")
             continue
         cves = json.loads((v1 / system / "linux.json").read_text())["cves"]
+        odd = sorted({s for s in cves.values() if not s.startswith("!") and not re.fullmatch(r"[\d.]+-\d(?:[\w.+~]*\d)?", s)} |
+                     {s for s in cves.values() if "i" in s.partition(" ")[2]})
+        if odd:
+            bad.append(f"{system}: strange versions {odd[:5]}")
         fixed = sum(not s.startswith("!") for s in cves.values())
         if fixed < 1000 or len(cves) - fixed < 50:
             bad.append(f"{system}: {fixed} fixed, {len(cves) - fixed} open")

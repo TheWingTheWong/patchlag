@@ -43,8 +43,8 @@ class TestFeed(unittest.TestCase):
         repo(root / "uct", {
             "active/CVE-2026-1": "noble_linux: needed\nnoble_linux-aws: released (6.8.0-1021.25)\nnoble_curl: needed\n"
                                  "noble_linux-never: DNE\nnoble_linux-gone: ignored (end of life)\n",
-            "active/CVE-2026-2": "noble_linux: pending (6.8.0-164.164)\nnoble_linux-aws: needs-triage\njammy_linux: not-affected\n",
-            "retired/CVE-2026-3": "noble_linux: released (6.8.0-150.150)\n",
+            "active/CVE-2026-2": "noble_linux: pending (6.8.0-164.164)\nnoble_linux-aws: needs-triage\nnoble_linux-gcp: pending (6.8.0-1.1i1)\njammy_linux: not-affected\n",
+            "retired/CVE-2026-3": "noble_linux-gcp: released (6.8.0-1.1~22.04.1 typed by hand)\nnoble_linux: released (6.8.0-150.150)\n",
             "active/CVE-2020-1": "noble_linux: released (6.8.0-1.1)\n"})
         (root / "makefiles").mkdir()
         (root / "makefiles" / "v1.json").write_text(json.dumps(
@@ -68,7 +68,8 @@ class TestFeed(unittest.TestCase):
         got = feed.ubuntu_kernels(self.root, set(self.records))
         self.assertEqual(got, {
             ("24.04", "linux"): {"CVE-2026-1": "!needed", "CVE-2026-2": "!pending 6.8.0-164.164", "CVE-2026-3": "6.8.0-150.150"},
-            ("24.04", "linux-aws"): {"CVE-2026-1": "6.8.0-1021.25", "CVE-2026-2": "!needs-triage"}})
+            ("24.04", "linux-aws"): {"CVE-2026-1": "6.8.0-1021.25", "CVE-2026-2": "!needs-triage"},
+            ("24.04", "linux-gcp"): {"CVE-2026-2": "!pending 6.8.0-1.1", "CVE-2026-3": "6.8.0-1.1~22.04.1"}})
 
     def test_tracker_reader_raises_when_the_clone_is_missing(self):
         with self.assertRaises(RuntimeError):
@@ -89,6 +90,13 @@ class TestFeed(unittest.TestCase):
         doc = ET.fromstring(feed.rss("ubuntu:24.04", rows, Date(2026, 12, 24)))
         self.assertEqual(doc.find("channel/item/title").text, "CVE-2026-1: tcp: a <bad> & big hole")
         self.assertIn("Fixed in Fedora 44 on 2026-11-28", doc.find("channel/item/description").text)
+
+    def test_a_shipped_pending_fix_gets_the_published_version(self):
+        systems = {("ubuntu", "22.04", "linux"): {"CVE-1": "!pending 5.15.0-217.227", "CVE-2": "!needed", "CVE-3": "!pending 5.15.0-218.228"}}
+        o = lambda cve, st, v: Observation("kernel", cve, "ubuntu:22.04", "linux", Date(2026, 12, 1), st, fixed_version=v)
+        feed.ship_pending(systems, [o("CVE-1", "fixed", "5.15.0-217.227"), o("CVE-2", "open", ""), o("CVE-3", "open", "")])
+        self.assertEqual(systems["ubuntu", "22.04", "linux"],
+                         {"CVE-1": "5.15.0-217.227", "CVE-2": "!needed", "CVE-3": "!pending 5.15.0-218.228"})
 
     def test_first_fixes(self):
         o = lambda rel, d, st: Observation("kernel", "CVE-2026-1", rel, "linux", Date(2026, 12, 1), st, fixed=d)

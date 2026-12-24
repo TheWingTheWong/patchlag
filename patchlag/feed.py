@@ -28,6 +28,7 @@ from .model import Date, Observation
 
 SITE = "https://thewingthewong.github.io/patchlag/"
 OPEN = {"needed", "needs-triage", "deferred", "ignored", "in-progress", "pending"}
+VERSION = re.compile(r"[\d.]+-[\d.]*\d(?:~[\d.]*\d)?")
 SEVERE = 7.0
 RSS_ITEMS = 100
 
@@ -45,6 +46,8 @@ def ubuntu_kernels(root: Path, wanted: set[str]) -> dict[tuple[str, str], dict[s
     for cve, version, pkg, state, note in ubuntu_cve.kernel_entries(root, OPEN | {"released"}):
         if cve not in wanted:
             continue
+        if note:
+            note = m[0] if (m := VERSION.match(note)) else ""  # the notes are typed by hand
         if state == "released":
             out[(version, pkg)][cve] = sys.intern(note) if note else "!needed"
         else:
@@ -72,14 +75,20 @@ def first_fixes(obs: list[Observation]) -> dict[str, list[list[str]]]:
     return {c: sorted(v, key=lambda x: (x[1], x[0])) for c, v in out.items()}
 
 
+def code_map(root: Path) -> tuple[dict, dict, dict]:
+    """(object -> places, directory -> places, option -> versions that have it), all kernel versions together."""
+    trees = {f.stem.lstrip("v"): json.loads(f.read_text()) for f in (root / "makefiles").glob("*.json")}
+    objs: dict[str, set] = defaultdict(set)
+    for t in trees.values():
+        for o, where in kbuild.places(t).items():
+            objs[o] |= where
+    return objs, kbuild.by_directory(objs), kbuild.option_spans(trees)
+
+
 def kernel_table(root: Path, records: dict[str, dict], published: dict[str, Date], kev: dict,
                  fixes: dict) -> dict:
     """The part every machine needs: one entry per CVE, code locations as indexes into `places`."""
-    objs: dict[str, set] = defaultdict(set)
-    for f in sorted((root / "makefiles").glob("*.json")):
-        for o, where in kbuild.places(json.loads(f.read_text())).items():
-            objs[o] |= where
-    dirs = kbuild.by_directory(objs)
+    objs, dirs, spans = code_map(root)
     ranges = sources.kernel_ranges(root, set(records))
     index: dict = {}
     cves = {}
@@ -111,7 +120,8 @@ def kernel_table(root: Path, records: dict[str, dict], published: dict[str, Date
         if cve in fixes:
             e["f"] = fixes[cve][:4]
         cves[cve] = e
-    return {"places": [[m, list(c)] for m, c in index], "cves": cves}
+    used = {o for _, c in index for o in c}
+    return {"places": [[m, list(c)] for m, c in index], "options": {o: v for o, v in spans.items() if o in used}, "cves": cves}
 
 
 def behind(release: str, status: dict[str, str], table: dict, fixes: dict, as_of: Date) -> list[dict]:
@@ -150,6 +160,16 @@ def rss(release: str, rows: list[dict], as_of: Date) -> str:
             f"<lastBuildDate>{stamp(as_of.isoformat())}</lastBuildDate>{''.join(items)}</channel></rss>\n")
 
 
+def ship_pending(systems: dict, obs: list[Observation]) -> None:
+    """Ubuntu fixes that reached users while the tracker still says "pending" (ubuntu_cve.shipped_pending):
+    record them as fixed, in the version Launchpad published, which is not always how the tracker spells it."""
+    for o in obs:
+        if o.package == "linux" and o.release.startswith("ubuntu:") and o.status != "open" and o.fixed_version:
+            status = systems.get(("ubuntu", o.release.split(":")[1], "linux"), {})
+            if status.get(o.cve, "").startswith("!pending"):
+                status[o.cve] = o.fixed_version
+
+
 def write(root: Path, out: Path, obs: list[Observation], published: dict[str, Date], as_of: Date,
           log=print) -> dict:
     """Write feed/v1 into `out`; returns the headline of the `behind` lists for the site."""
@@ -160,14 +180,7 @@ def write(root: Path, out: Path, obs: list[Observation], published: dict[str, Da
     systems = {("ubuntu", *k): v for k, v in ubuntu_kernels(root, set(records)).items()}
     systems.update({("debian", *k): v for k, v in debian_kernels(root, set(records)).items()})
 
-    # Ubuntu fixes that reached users while the tracker still says "pending" (see ubuntu_cve.shipped_pending).
-    for (distro, version, pkg), status in systems.items():
-        if (distro, pkg) == ("ubuntu", "linux"):
-            for o in obs:
-                if o.release == f"ubuntu:{version}" and o.package == "linux" and o.status != "open":
-                    state, _, built = status.get(o.cve, "").partition(" ")
-                    if state == "!pending" and built:
-                        status[o.cve] = built
+    ship_pending(systems, obs)
 
     v1 = out / "feed" / "v1"
     shutil.rmtree(v1, ignore_errors=True)

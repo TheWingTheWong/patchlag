@@ -37,7 +37,9 @@ class Release:
 
     @property
     def label(self) -> str:
-        s = f"{self.name or self.distro} {self.version}"
+        s = self.name or self.distro
+        if self.version != "rolling":
+            s += f" {self.version}"
         return s if self.track == "main" else f"{s} ({self.track})"
 
 

@@ -24,6 +24,8 @@ from collections import defaultdict
 from pathlib import PurePosixPath
 
 ASSIGN = re.compile(r"^\s*([A-Za-z0-9_\-.]+?)-(\$\((CONFIG_\w+)\)|y|m|objs|objs-\$\((CONFIG_\w+)\)|\$\([^)]*\))\s*[:+?]?=\s*(.*)$")
+PLAIN = re.compile(r"^\s*([A-Za-z0-9_\-.]+)\s*[:+?]?=\s*(.*)$")
+LIST = re.compile(r"^\$\(([A-Za-z0-9_\-.]+?)(?:-y|-objs|-m)?\)$")
 # (module name, options that must all be set)
 Place = tuple[str, tuple[str, ...]]
 
@@ -38,13 +40,27 @@ def _lines(text: str) -> list[str]:
 
 
 def _parse(text: str) -> dict[str, list[tuple[str, str | None]]]:
-    """{'obj' or a composite's name: [(word, option or None)]}"""
+    """{'obj', a composite's name or a list's: [(word, option or None)]}"""
     out = defaultdict(list)
     for ln in _lines(text):
         m = ASSIGN.match(ln)
         if m:
             for w in m.group(5).split():
                 out[m.group(1)].append((w, m.group(3) or m.group(4)))
+        elif m := PLAIN.match(ln):
+            out[m.group(1)] += [(w, None) for w in m.group(2).split()]
+    return out
+
+
+def _words(rules: dict, name: str, seen: frozenset = frozenset()) -> list[tuple[str, tuple[str, ...]]]:
+    """A list's words with their options, lists named inside it included: i915-y += $(gem-y)."""
+    out: list[tuple[str, tuple[str, ...]]] = []
+    for w, opt in rules.get(name, []):
+        inner = LIST.match(w)
+        if not inner:
+            out.append((w, _add((), opt)))
+        elif inner.group(1) not in seen | {name}:
+            out += [(x, _add((), opt) + tuple(o for o in os if o != opt)) for x, os in _words(rules, inner.group(1), seen | {name})]
     return out
 
 
@@ -89,13 +105,13 @@ def places(makefiles: dict[str, str]) -> dict[str, set[Place]]:
             stem = name
             if stem in seen:
                 return
-            for w, opt in rules.get(stem, []):
+            for w, opts in _words(rules, stem):
                 if w.endswith(".o"):
-                    expand(w[:-2], module, _add(cs, opt), seen | {stem})
+                    expand(w[:-2], module, _add(cs, *opts), seen | {stem})
 
         for kind in ("obj", "lib", "core", "drivers", "libs", "net", "virt"):
-            for w, opt in rules.get(kind, []):
-                cs = _add(conds, opt)
+            for w, opts in _words(rules, kind):
+                cs = _add(conds, *opts)
                 if w.endswith(".o"):
                     name = w[:-2]
                     expand(name, name.rsplit("/", 1)[-1].replace("-", "_"), cs, frozenset())
@@ -111,8 +127,26 @@ def places(makefiles: dict[str, str]) -> dict[str, set[Place]]:
     return dict(objs)
 
 
-def _add(cs: tuple[str, ...], opt: str | None) -> tuple[str, ...]:
-    return cs if not opt or opt in cs else cs + (opt,)
+def _add(cs: tuple[str, ...], *opts: str | None) -> tuple[str, ...]:
+    for o in opts:
+        if o and o not in cs:
+            cs += (o,)
+    return cs
+
+
+def option_spans(trees: dict[str, dict[str, str]]) -> dict[str, list[str]]:
+    """{option: [first, last] version whose Makefiles mention it}, "" for "before/after what we have".
+
+    trees: {'6.12': makefiles}. Options get renamed, so a kernel can lack one because
+    it never had it, which says nothing about the code. Options in every tree are left out."""
+    order = sorted(trees, key=lambda v: tuple(map(int, v.split("."))))
+    names = {v: set(re.findall(r"CONFIG_\w+", "\n".join(trees[v].values()))) for v in order}
+    out = {}
+    for o in sorted(set().union(*names.values())):
+        has = [v for v in order if o in names[v]]
+        if len(has) < len(order):
+            out[o] = ["" if has[0] == order[0] else has[0], "" if has[-1] == order[-1] else has[-1]]
+    return out
 
 
 NOT_KERNEL = {"Documentation", "tools", "scripts", "samples"}

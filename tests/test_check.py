@@ -99,6 +99,16 @@ class TestAssess(unittest.TestCase):
     def test_where_code_is(self):
         self.assertEqual(C.judge_places(PLACES, FACTS), WANT)
 
+    def test_always_built_code_is_running(self):
+        self.assertEqual(C.judge_places([["filemap", []]], FACTS), [C.RUNNING])  # mm/filemap.c has no option
+
+    def test_renamed_option_is_not_read_as_off(self):
+        new = [["ras", ["CONFIG_NET", "CONFIG_NEW_NAME"]], ["igb", ["CONFIG_NET", "CONFIG_NEW_NAME"]]]
+        self.assertEqual(C.judge_places(new, FACTS), [C.ABSENT, C.ABSENT])
+        self.assertEqual(C.judge_places(new, FACTS, {"CONFIG_NEW_NAME": ["6.12", ""]}), [C.RUNNING, C.DORMANT])
+        self.assertEqual(C.judge_places(new, FACTS, {"CONFIG_NEW_NAME": ["6.6", ""]}), [C.ABSENT, C.ABSENT])
+        self.assertEqual(C.judge_places(new, FACTS, {"CONFIG_NEW_NAME": ["", "6.6"]}), [C.RUNNING, C.DORMANT])
+
     def test_without_build_options_nothing_is_called_absent_for_lack_of_one(self):
         got = C.judge_places(PLACES, facts(config={}))
         self.assertEqual(got[2], C.RUNNING)

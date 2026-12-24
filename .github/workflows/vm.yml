@@ -49,17 +49,35 @@ jobs:
     needs: feed
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    container: "debian:trixie"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: "debian:trixie"
+            packages: |
+              k=$(apt-cache depends linux-image-amd64 | awk '/Depends: linux-image-/{print $2; exit}')
+              echo "$k $k-dbg"
+          - image: "ubuntu:24.04"
+            packages: |
+              v=$(apt-cache search -n '^linux-image-unsigned-6.8.0-[0-9]*-generic-dbgsym$' | sed 's/.*unsigned-\(.*\)-dbgsym.*/\1/' | sort -V | tail -1)
+              echo "linux-modules-$v linux-modules-extra-$v linux-image-unsigned-$v-dbgsym"
+    container: ${{ matrix.image }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: {name: raw}
+      - name: unpack a kernel and its debug data
+        run: |
+          apt-get update -q && apt-get install -qy --no-install-recommends python3 git binutils ca-certificates
+          if grep -q ID=ubuntu /etc/os-release; then
+            apt-get install -qy --no-install-recommends ubuntu-dbgsym-keyring
+            echo "deb http://ddebs.ubuntu.com noble-updates main" > /etc/apt/sources.list.d/ddebs.list
+            apt-get update -q
+          fi
+          list() { ${{ matrix.packages }}
+          }
+          mkdir /tmp/k && cd /tmp/k && chmod 777 . && apt-get download -q $(list)
+          ls -l && for d in *.*deb; do dpkg-deb -x "$d" . && rm "$d"; done
       - run: |
-          apt-get update -q && apt-get install -qy --no-install-recommends python3 git binutils
           tar xzf raw.tgz && git config --global --add safe.directory '*'
-          kernel=$(apt-cache depends linux-image-amd64 | awk '/Depends: linux-image-/{print $2; exit}')
-          mkdir /tmp/k && cd /tmp/k && apt-get download -q "$kernel" "$kernel-dbg"
-          for d in *.deb; do dpkg-deb -x "$d" . && rm "$d"; done; cd - > /dev/null
-          python3 bench/verify_built.py /tmp/k/usr/lib/debug /tmp/k/boot/config-* | tee built.txt
-      - uses: actions/upload-artifact@v4
-        with: {name: built, path: built.txt}
+          python3 bench/verify_built.py /tmp/k/usr/lib/debug /tmp/k

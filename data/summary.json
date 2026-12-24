@@ -13,7 +13,8 @@
   "rhel:9": "RHEL 9",
   "rhel:10": "RHEL 10",
   "fedora:44": "Fedora 44",
-  "fedora:45": "Fedora 45"
+  "fedora:45": "Fedora 45",
+  "arch:rolling": "Arch Linux"
  },
  "releases": [
   {
@@ -64,6 +65,11 @@
   {
    "key": "fedora:45",
    "color": "#7d6149",
+   "on": false
+  },
+  {
+   "key": "arch:rolling",
+   "color": "#56606e",
    "on": false
   }
  ],
@@ -16830,6 +16836,11 @@
   }
  },
  "kernel_cadence": {
+  "arch:rolling": {
+   "fix_days": 46,
+   "median_gap": 7,
+   "max_gap": 18
+  },
   "debian:12": {
    "fix_days": 16,
    "median_gap": 18,
@@ -24903,6 +24914,119 @@
      0.0
     ]
    ]
+  },
+  "arch:rolling": {
+   "n": 3899,
+   "pre_disclosure": 13414,
+   "open": 1,
+   "median": 1,
+   "median_lo": 1,
+   "median_hi": 1,
+   "p75": 3,
+   "p90": 4,
+   "horizon": 1000000,
+   "fixed_7": 0.972,
+   "fixed_30": 0.9995,
+   "fixed_90": 0.9997,
+   "fixed_365": 1.0,
+   "curve": [
+    [
+     0,
+     0.7025,
+     0.6879,
+     0.7166
+    ],
+    [
+     1,
+     0.3711,
+     0.356,
+     0.3863
+    ],
+    [
+     2,
+     0.3413,
+     0.3265,
+     0.3563
+    ],
+    [
+     3,
+     0.1068,
+     0.0973,
+     0.1167
+    ],
+    [
+     4,
+     0.0436,
+     0.0375,
+     0.0504
+    ],
+    [
+     5,
+     0.0411,
+     0.0352,
+     0.0476
+    ],
+    [
+     6,
+     0.0308,
+     0.0257,
+     0.0366
+    ],
+    [
+     7,
+     0.028,
+     0.0231,
+     0.0335
+    ],
+    [
+     8,
+     0.0205,
+     0.0164,
+     0.0254
+    ],
+    [
+     9,
+     0.0185,
+     0.0146,
+     0.0231
+    ],
+    [
+     10,
+     0.0182,
+     0.0144,
+     0.0228
+    ],
+    [
+     12,
+     0.0067,
+     0.0045,
+     0.0096
+    ],
+    [
+     13,
+     0.0008,
+     0.0002,
+     0.0022
+    ],
+    [
+     14,
+     0.0005,
+     0.0001,
+     0.0018
+    ],
+    [
+     64,
+     0.0003,
+     0.0,
+     0.0015
+    ],
+    [
+     91,
+     0.0,
+     0.0,
+     0.0
+    ]
+   ]
   }
  },
  "kernel_point_release_plus60": {
@@ -25009,6 +25133,21 @@
    "fixed_7": 0.9957,
    "fixed_30": 1.0,
    "fixed_90": 1.0,
+   "fixed_365": 1.0
+  },
+  "arch:rolling": {
+   "n": 3899,
+   "pre_disclosure": 13414,
+   "open": 1,
+   "median": 1,
+   "median_lo": 1,
+   "median_hi": 1,
+   "p75": 3,
+   "p90": 4,
+   "horizon": 1000000,
+   "fixed_7": 0.972,
+   "fixed_30": 0.9995,
+   "fixed_90": 0.9997,
    "fixed_365": 1.0
   }
  },
@@ -25137,45 +25276,51 @@
  "kernel_leader_lag": {
   "debian:12": {
    "n": 8170,
-   "median": 15.0,
-   "p90": 73,
-   "same_day_as_leader": 0.282
+   "median": 27.0,
+   "p90": 164,
+   "same_day_as_leader": 0.0381
   },
   "debian:13": {
    "n": 5723,
-   "median": 6,
-   "p90": 25,
-   "same_day_as_leader": 0.3874
+   "median": 14,
+   "p90": 72,
+   "same_day_as_leader": 0.0874
   },
   "ubuntu:22.04": {
    "n": 7419,
-   "median": 65,
-   "p90": 155,
-   "same_day_as_leader": 0.0042
+   "median": 74,
+   "p90": 237,
+   "same_day_as_leader": 0.0009
   },
   "ubuntu:24.04": {
    "n": 10980,
-   "median": 63.0,
-   "p90": 134,
-   "same_day_as_leader": 0.1045
+   "median": 85.0,
+   "p90": 192,
+   "same_day_as_leader": 0.0002
   },
   "ubuntu:26.04": {
    "n": 6913,
-   "median": 45,
-   "p90": 66,
-   "same_day_as_leader": 0.0062
+   "median": 46,
+   "p90": 67,
+   "same_day_as_leader": 0.0003
   },
   "fedora:44": {
    "n": 3631,
-   "median": 0,
-   "p90": 1,
-   "same_day_as_leader": 0.8171
+   "median": 1,
+   "p90": 7,
+   "same_day_as_leader": 0.4671
   },
   "fedora:45": {
    "n": 1871,
    "median": 0,
-   "p90": 1,
-   "same_day_as_leader": 0.5681
+   "p90": 8,
+   "same_day_as_leader": 0.566
+  },
+  "arch:rolling": {
+   "n": 3898,
+   "median": 1.0,
+   "p90": 3,
+   "same_day_as_leader": 0.4343
   }
  },
  "kev_leader_lag": {
@@ -25423,16 +25568,1041 @@
   }
  ],
  "counts": {
-  "observations": 74711,
+  "observations": 92024,
   "kev_cves": 111,
   "kev_browser_cves": 36,
-  "kernel_cves": 19759
+  "kernel_cves": 21011
  },
  "diagnostics": {
   "dropped_before_release": 6950,
   "fixed_undated": 1,
-  "fixed_before_disclosure": 21632,
+  "fixed_before_disclosure": 35046,
   "ubuntu_untriaged_or_not_affected": 6,
   "ubuntu_shipped_before_tracker": 638
+ },
+ "behind": {
+  "debian:12": {
+   "open": 1065,
+   "behind": 1021,
+   "severe": 205,
+   "top": [
+    {
+     "cve": "CVE-2024-53176",
+     "title": "smb: During unmount, ensure all cached dir instances drop their dentry",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2024-12-27",
+     "exploited": null,
+     "state": "open",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2024-12-07"
+      ],
+      [
+       "ubuntu:24.04",
+       "2025-04-16"
+      ]
+     ],
+     "days_behind": 727
+    },
+    {
+     "cve": "CVE-2023-54280",
+     "title": "cifs: fix potential race when tree connecting ipc",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2025-12-30",
+     "exploited": null,
+     "state": "open",
+     "fixed_elsewhere": [
+      [
+       "debian:13",
+       "2023-06-13"
+      ]
+     ],
+     "days_behind": 359
+    },
+    {
+     "cve": "CVE-2026-23240",
+     "title": "tls: Fix race condition in tls_sw_cancel_work_tx()",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-03-10",
+     "exploited": null,
+     "state": "open",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-03-05"
+      ],
+      [
+       "debian:13",
+       "2026-04-30"
+      ]
+     ],
+     "days_behind": 289
+    },
+    {
+     "cve": "CVE-2026-31536",
+     "title": "smb: server: let send_done handle a completion without IB_SEND_SIGNALED",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-04-24",
+     "exploited": null,
+     "state": "open",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-02-26"
+      ]
+     ],
+     "days_behind": 244
+    },
+    {
+     "cve": "CVE-2026-45988",
+     "title": "rxrpc: Fix re-decryption of RESPONSE packets",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-05-27",
+     "exploited": null,
+     "state": "open",
+     "fixed_elsewhere": [
+      [
+       "debian:13",
+       "2026-05-08"
+      ],
+      [
+       "fedora:44",
+       "2026-05-08"
+      ],
+      [
+       "arch:rolling",
+       "2026-05-10"
+      ],
+      [
+       "ubuntu:22.04",
+       "2026-06-25"
+      ],
+      [
+       "ubuntu:26.04",
+       "2026-06-25"
+      ],
+      [
+       "ubuntu:24.04",
+       "2026-06-30"
+      ]
+     ],
+     "days_behind": 211
+    },
+    {
+     "cve": "CVE-2026-64160",
+     "title": "netfs: Fix potential for tearing in ->remote_i_size and ->zero_point",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-07-19",
+     "exploited": null,
+     "state": "open",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-06-04"
+      ],
+      [
+       "fedora:44",
+       "2026-06-05"
+      ],
+      [
+       "ubuntu:26.04",
+       "2026-07-16"
+      ]
+     ],
+     "days_behind": 158
+    },
+    {
+     "cve": "CVE-2026-74752",
+     "title": "sctp: validate cookie AUTH state before use",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-08-26",
+     "exploited": null,
+     "state": "open",
+     "fixed_elsewhere": [
+      [
+       "fedora:44",
+       "2026-08-25"
+      ],
+      [
+       "arch:rolling",
+       "2026-08-28"
+      ],
+      [
+       "ubuntu:26.04",
+       "2026-10-28"
+      ],
+      [
+       "debian:13",
+       "2026-11-02"
+      ],
+      [
+       "ubuntu:24.04",
+       "2026-11-19"
+      ]
+     ],
+     "days_behind": 120
+    },
+    {
+     "cve": "CVE-2026-89637",
+     "title": "smb: client: fix UAF and buffer leak in cifs_check_trans2() for malformed secondary T2",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-09-11",
+     "exploited": null,
+     "state": "open",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-09-08"
+      ],
+      [
+       "fedora:44",
+       "2026-09-10"
+      ],
+      [
+       "ubuntu:26.04",
+       "2026-10-28"
+      ]
+     ],
+     "days_behind": 104
+    }
+   ]
+  },
+  "debian:13": {
+   "open": 755,
+   "behind": 752,
+   "severe": 101,
+   "top": [
+    {
+     "cve": "CVE-2026-31536",
+     "title": "smb: server: let send_done handle a completion without IB_SEND_SIGNALED",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-04-24",
+     "exploited": null,
+     "state": "open",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-02-26"
+      ]
+     ],
+     "days_behind": 244
+    },
+    {
+     "cve": "CVE-2026-64066",
+     "title": "netfs: Fix netfs_read_to_pagecache() to pause on subreq failure",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-07-19",
+     "exploited": null,
+     "state": "open",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-06-04"
+      ],
+      [
+       "fedora:44",
+       "2026-06-05"
+      ],
+      [
+       "ubuntu:26.04",
+       "2026-07-16"
+      ]
+     ],
+     "days_behind": 158
+    },
+    {
+     "cve": "CVE-2026-64067",
+     "title": "netfs: Fix missing barriers when accessing stream->subrequests locklessly",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-07-19",
+     "exploited": null,
+     "state": "open",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-06-04"
+      ],
+      [
+       "fedora:44",
+       "2026-06-05"
+      ],
+      [
+       "ubuntu:26.04",
+       "2026-07-16"
+      ]
+     ],
+     "days_behind": 158
+    },
+    {
+     "cve": "CVE-2026-64160",
+     "title": "netfs: Fix potential for tearing in ->remote_i_size and ->zero_point",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-07-19",
+     "exploited": null,
+     "state": "open",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-06-04"
+      ],
+      [
+       "fedora:44",
+       "2026-06-05"
+      ],
+      [
+       "ubuntu:26.04",
+       "2026-07-16"
+      ]
+     ],
+     "days_behind": 158
+    },
+    {
+     "cve": "CVE-2026-72355",
+     "title": "netfs: Fix barriering when walking subrequest list",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-08-15",
+     "exploited": null,
+     "state": "open",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-07-26"
+      ],
+      [
+       "fedora:44",
+       "2026-07-27"
+      ],
+      [
+       "ubuntu:26.04",
+       "2026-09-22"
+      ]
+     ],
+     "days_behind": 131
+    },
+    {
+     "cve": "CVE-2026-89610",
+     "title": "ntfs: verify run length exceeding volume boundary",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-09-11",
+     "exploited": null,
+     "state": "open",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-09-08"
+      ],
+      [
+       "fedora:44",
+       "2026-09-10"
+      ],
+      [
+       "debian:12",
+       "2026-11-15"
+      ]
+     ],
+     "days_behind": 104
+    },
+    {
+     "cve": "CVE-2026-89611",
+     "title": "ntfs: validate non-resident attribute offsets",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-09-11",
+     "exploited": null,
+     "state": "open",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-09-08"
+      ],
+      [
+       "fedora:44",
+       "2026-09-10"
+      ],
+      [
+       "debian:12",
+       "2026-11-15"
+      ]
+     ],
+     "days_behind": 104
+    },
+    {
+     "cve": "CVE-2026-89637",
+     "title": "smb: client: fix UAF and buffer leak in cifs_check_trans2() for malformed secondary T2",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-09-11",
+     "exploited": null,
+     "state": "open",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-09-08"
+      ],
+      [
+       "fedora:44",
+       "2026-09-10"
+      ],
+      [
+       "ubuntu:26.04",
+       "2026-10-28"
+      ]
+     ],
+     "days_behind": 104
+    }
+   ]
+  },
+  "ubuntu:22.04": {
+   "open": 2656,
+   "behind": 2644,
+   "severe": 674,
+   "top": [
+    {
+     "cve": "CVE-2026-72493",
+     "title": "net: serialize netif_running() check in enqueue_to_backlog()",
+     "score": 9.9,
+     "vector": "AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H",
+     "published": "2026-08-15",
+     "exploited": null,
+     "state": "needed",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-07-26"
+      ],
+      [
+       "fedora:44",
+       "2026-07-27"
+      ],
+      [
+       "ubuntu:26.04",
+       "2026-09-22"
+      ],
+      [
+       "debian:13",
+       "2026-11-02"
+      ]
+     ],
+     "days_behind": 131
+    },
+    {
+     "cve": "CVE-2024-26953",
+     "title": "net: esp: fix bad handling of pages from page_pool",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2024-05-01",
+     "exploited": null,
+     "state": "pending 5.15.0-218.228",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2024-04-06"
+      ],
+      [
+       "ubuntu:24.04",
+       "2024-06-03"
+      ],
+      [
+       "debian:12",
+       "2026-11-15"
+      ]
+     ],
+     "days_behind": 967
+    },
+    {
+     "cve": "CVE-2022-48673",
+     "title": "net/smc: Fix possible access to freed memory in link clear",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2024-05-03",
+     "exploited": null,
+     "state": "needed",
+     "fixed_elsewhere": [
+      [
+       "debian:12",
+       "2022-09-25"
+      ]
+     ],
+     "days_behind": 965
+    },
+    {
+     "cve": "CVE-2024-40999",
+     "title": "net: ena: Add validation for completion descriptors consistency",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2024-07-12",
+     "exploited": null,
+     "state": "pending 5.15.0-218.228",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2024-06-29"
+      ],
+      [
+       "ubuntu:24.04",
+       "2024-09-10"
+      ],
+      [
+       "debian:12",
+       "2026-11-15"
+      ]
+     ],
+     "days_behind": 895
+    },
+    {
+     "cve": "CVE-2024-50106",
+     "title": "nfsd: fix race between laundromat and free_stateid",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2024-11-05",
+     "exploited": null,
+     "state": "needed",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2024-11-02"
+      ]
+     ],
+     "days_behind": 779
+    },
+    {
+     "cve": "CVE-2024-53095",
+     "title": "smb: client: Fix use-after-free of network namespace.",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2024-11-21",
+     "exploited": null,
+     "state": "pending 5.15.0-218.228",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2024-11-18"
+      ],
+      [
+       "ubuntu:24.04",
+       "2025-04-16"
+      ],
+      [
+       "debian:12",
+       "2026-11-15"
+      ]
+     ],
+     "days_behind": 763
+    },
+    {
+     "cve": "CVE-2024-53179",
+     "title": "smb: client: fix use-after-free of signing key",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2024-12-27",
+     "exploited": null,
+     "state": "pending 5.15.0-218.228",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2024-12-07"
+      ],
+      [
+       "ubuntu:24.04",
+       "2025-05-15"
+      ],
+      [
+       "debian:12",
+       "2026-11-15"
+      ]
+     ],
+     "days_behind": 727
+    },
+    {
+     "cve": "CVE-2024-56718",
+     "title": "net/smc: protect link down work from execute after lgr freed",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2024-12-29",
+     "exploited": null,
+     "state": "needed",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2024-12-28"
+      ],
+      [
+       "debian:12",
+       "2025-01-02"
+      ],
+      [
+       "ubuntu:24.04",
+       "2025-05-15"
+      ]
+     ],
+     "days_behind": 725
+    }
+   ]
+  },
+  "ubuntu:24.04": {
+   "open": 1800,
+   "behind": 1799,
+   "severe": 331,
+   "top": [
+    {
+     "cve": "CVE-2026-72493",
+     "title": "net: serialize netif_running() check in enqueue_to_backlog()",
+     "score": 9.9,
+     "vector": "AV:N/AC:L/PR:L/UI:N/S:C/C:H/I:H/A:H",
+     "published": "2026-08-15",
+     "exploited": null,
+     "state": "needed",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-07-26"
+      ],
+      [
+       "fedora:44",
+       "2026-07-27"
+      ],
+      [
+       "ubuntu:26.04",
+       "2026-09-22"
+      ],
+      [
+       "debian:13",
+       "2026-11-02"
+      ]
+     ],
+     "days_behind": 131
+    },
+    {
+     "cve": "CVE-2024-50106",
+     "title": "nfsd: fix race between laundromat and free_stateid",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2024-11-05",
+     "exploited": null,
+     "state": "needed",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2024-11-02"
+      ]
+     ],
+     "days_behind": 779
+    },
+    {
+     "cve": "CVE-2026-23240",
+     "title": "tls: Fix race condition in tls_sw_cancel_work_tx()",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-03-10",
+     "exploited": null,
+     "state": "needed",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-03-05"
+      ],
+      [
+       "debian:13",
+       "2026-04-30"
+      ]
+     ],
+     "days_behind": 289
+    },
+    {
+     "cve": "CVE-2026-31536",
+     "title": "smb: server: let send_done handle a completion without IB_SEND_SIGNALED",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-04-24",
+     "exploited": null,
+     "state": "needed",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-02-26"
+      ]
+     ],
+     "days_behind": 244
+    },
+    {
+     "cve": "CVE-2026-43379",
+     "title": "ksmbd: fix use-after-free in smb_lazy_parent_lease_break_close()",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-05-08",
+     "exploited": null,
+     "state": "needed",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-03-21"
+      ],
+      [
+       "debian:13",
+       "2026-04-30"
+      ]
+     ],
+     "days_behind": 230
+    },
+    {
+     "cve": "CVE-2026-64160",
+     "title": "netfs: Fix potential for tearing in ->remote_i_size and ->zero_point",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-07-19",
+     "exploited": null,
+     "state": "needed",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-06-04"
+      ],
+      [
+       "fedora:44",
+       "2026-06-05"
+      ],
+      [
+       "ubuntu:26.04",
+       "2026-07-16"
+      ]
+     ],
+     "days_behind": 158
+    },
+    {
+     "cve": "CVE-2026-72200",
+     "title": "ntfs: detect mapping-pairs LCN accumulator overflow",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-08-15",
+     "exploited": null,
+     "state": "needed",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-07-26"
+      ],
+      [
+       "fedora:44",
+       "2026-07-27"
+      ]
+     ],
+     "days_behind": 131
+    },
+    {
+     "cve": "CVE-2026-72472",
+     "title": "nfs: use nfsi->rwsem to protect traversal of the file lock list",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-08-15",
+     "exploited": null,
+     "state": "needed",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-07-26"
+      ],
+      [
+       "fedora:44",
+       "2026-07-27"
+      ],
+      [
+       "debian:13",
+       "2026-07-31"
+      ],
+      [
+       "ubuntu:26.04",
+       "2026-09-22"
+      ],
+      [
+       "debian:12",
+       "2026-11-15"
+      ]
+     ],
+     "days_behind": 131
+    }
+   ]
+  },
+  "ubuntu:26.04": {
+   "open": 2411,
+   "behind": 2408,
+   "severe": 367,
+   "top": [
+    {
+     "cve": "CVE-2026-72200",
+     "title": "ntfs: detect mapping-pairs LCN accumulator overflow",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-08-15",
+     "exploited": null,
+     "state": "needed",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-07-26"
+      ],
+      [
+       "fedora:44",
+       "2026-07-27"
+      ]
+     ],
+     "days_behind": 131
+    },
+    {
+     "cve": "CVE-2026-139112",
+     "title": "rnbd-srv: publish the sess_dev at the end of OPEN",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-11-30",
+     "exploited": null,
+     "state": "pending 7.0.0-57.57",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-11-25"
+      ],
+      [
+       "fedora:44",
+       "2026-11-27"
+      ],
+      [
+       "fedora:45",
+       "2026-11-27"
+      ],
+      [
+       "debian:12",
+       "2026-12-07"
+      ],
+      [
+       "debian:13",
+       "2026-12-07"
+      ],
+      [
+       "ubuntu:22.04",
+       "2026-12-22"
+      ],
+      [
+       "ubuntu:24.04",
+       "2026-12-22"
+      ]
+     ],
+     "days_behind": 24
+    },
+    {
+     "cve": "CVE-2026-139113",
+     "title": "rnbd-srv: fix use-after-free on two CLOSE messages",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-11-30",
+     "exploited": null,
+     "state": "pending 7.0.0-57.57",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-11-25"
+      ],
+      [
+       "fedora:44",
+       "2026-11-27"
+      ],
+      [
+       "fedora:45",
+       "2026-11-27"
+      ],
+      [
+       "debian:12",
+       "2026-12-07"
+      ],
+      [
+       "debian:13",
+       "2026-12-07"
+      ],
+      [
+       "ubuntu:24.04",
+       "2026-12-22"
+      ]
+     ],
+     "days_behind": 24
+    },
+    {
+     "cve": "CVE-2026-139115",
+     "title": "block/rnbd-srv: don't free the device on a sysfs error",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-11-30",
+     "exploited": null,
+     "state": "pending 7.0.0-57.57",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-11-25"
+      ],
+      [
+       "fedora:44",
+       "2026-11-27"
+      ],
+      [
+       "fedora:45",
+       "2026-11-27"
+      ],
+      [
+       "debian:12",
+       "2026-12-07"
+      ],
+      [
+       "debian:13",
+       "2026-12-07"
+      ],
+      [
+       "ubuntu:22.04",
+       "2026-12-22"
+      ],
+      [
+       "ubuntu:24.04",
+       "2026-12-22"
+      ]
+     ],
+     "days_behind": 24
+    },
+    {
+     "cve": "CVE-2026-139120",
+     "title": "blk-mq: set up a queue under tag_list_lock",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-11-30",
+     "exploited": null,
+     "state": "pending 7.0.0-57.57",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-11-25"
+      ],
+      [
+       "fedora:44",
+       "2026-11-27"
+      ],
+      [
+       "fedora:45",
+       "2026-11-27"
+      ]
+     ],
+     "days_behind": 24
+    },
+    {
+     "cve": "CVE-2026-139121",
+     "title": "blk-mq: exit the hctxs of a queue under tag_list_lock",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-11-30",
+     "exploited": null,
+     "state": "pending 7.0.0-57.57",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-11-25"
+      ],
+      [
+       "fedora:44",
+       "2026-11-27"
+      ],
+      [
+       "fedora:45",
+       "2026-11-27"
+      ],
+      [
+       "debian:12",
+       "2026-12-07"
+      ],
+      [
+       "debian:13",
+       "2026-12-07"
+      ],
+      [
+       "ubuntu:24.04",
+       "2026-12-22"
+      ]
+     ],
+     "days_behind": 24
+    },
+    {
+     "cve": "CVE-2026-139768",
+     "title": "dlm: fix buffer overflow from negative len in dlm_search_rsb_tree",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-11-30",
+     "exploited": null,
+     "state": "pending 7.0.0-57.57",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-11-25"
+      ],
+      [
+       "fedora:44",
+       "2026-11-27"
+      ],
+      [
+       "fedora:45",
+       "2026-11-27"
+      ],
+      [
+       "debian:13",
+       "2026-12-07"
+      ],
+      [
+       "ubuntu:24.04",
+       "2026-12-22"
+      ]
+     ],
+     "days_behind": 24
+    },
+    {
+     "cve": "CVE-2026-143152",
+     "title": "tcp: do not coalesce segments after FIN",
+     "score": 9.8,
+     "vector": "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+     "published": "2026-12-03",
+     "exploited": null,
+     "state": "pending 7.0.0-59.59",
+     "fixed_elsewhere": [
+      [
+       "arch:rolling",
+       "2026-12-06"
+      ],
+      [
+       "fedora:44",
+       "2026-12-06"
+      ],
+      [
+       "fedora:45",
+       "2026-12-06"
+      ],
+      [
+       "debian:12",
+       "2026-12-07"
+      ],
+      [
+       "debian:13",
+       "2026-12-07"
+      ]
+     ],
+     "days_behind": 18
+    }
+   ]
+  }
  }
 }

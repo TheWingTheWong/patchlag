@@ -46,7 +46,8 @@ package are not listed. A machine is exposed if its version is lower than the fi
 Where the code lives: `w` is a list of indexes into the top-level `places`. Each place is
 `[module, [options]]`: the code is part of that module and is built when all those options are set. `ARCH_x86` and the
 like stand for the machine's architecture. `core: 1` means shared code that every kernel contains, and `h: 1` that the
-fix also touched a shared header.
+fix also touched a shared header. `options` gives the first and last
+kernel version that has an option, for those that came or went: a kernel outside that span says nothing by lacking it.
 
 `labels` maps release keys such as `fedora:44` to names for people.
 

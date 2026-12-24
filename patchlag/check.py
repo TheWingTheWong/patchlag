@@ -165,26 +165,34 @@ ARCH = {"x86_64": "x86", "i686": "x86", "aarch64": "arm64", "armv7l": "arm", "pp
         "riscv64": "riscv", "loongarch64": "loongarch"}
 
 
-def judge_places(places: list, facts: dict) -> list:
-    """For every (module, options) pair: is that code running, dormant or absent here?"""
+def judge_places(places: list, facts: dict, spans: dict | None = None) -> list:
+    """For every (module, options) pair: is that code running, dormant or absent here?
+
+    spans: {option: [first, last] kernel version that has it}. An option this kernel's
+    version never had was renamed, so its absence from the config means nothing."""
+    version, spans = upstream_key(facts["release"]), spans or {}
     config, arch = facts["config"], "ARCH_" + ARCH.get(facts["machine"], facts["machine"])
     loaded, builtin, disk = set(facts["loaded"]), set(facts["builtin"]), set(facts["on_disk"])
     drivers = facts["drivers"]
     idle_fs = set(facts["known_filesystems"]) - set(facts["filesystems"])
 
     def one(module: str, options: list) -> str:
-        values = []
+        values, unknown = [], False
         for o in options:
             if o.startswith("ARCH_"):
                 if o != arch:
                     return ABSENT
             elif config:
-                if o not in config:
+                first, last = spans.get(o, ("", ""))
+                if o in config:
+                    values.append(config[o])
+                elif (first and version < upstream_key(first)) or (last and version[:2] > upstream_key(last)[:2]):
+                    unknown = True
+                else:
                     return ABSENT
-                values.append(config[o])
         if module in loaded:
             return RUNNING
-        if module in builtin or (values and "m" not in values):
+        if module in builtin or (config and "m" not in values and not (unknown and module in disk)):
             # Built in. A driver no device uses, or a filesystem nothing has mounted, is not in use.
             if drivers.get(module) is False or (module in idle_fs and module in builtin):
                 return DORMANT
@@ -215,7 +223,7 @@ def affected(version: tuple, ranges: list) -> str | None:
 
 
 def assess(facts: dict, target: dict, kernel: dict, status: dict | None) -> dict:
-    judged = judge_places(kernel["places"], facts)
+    judged = judge_places(kernel["places"], facts, kernel.get("options"))
     rows, total = [], {"open": 0, RUNNING: 0, DORMANT: 0, ABSENT: 0}
     if target["kind"] == "list":
         have = debian_key(target["version"])

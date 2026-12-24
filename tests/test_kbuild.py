@@ -14,8 +14,11 @@ TREE = {
     "drivers/Makefile": "obj-$(subst m,y,$(CONFIG_MMC)) += mmc/\nobj-${CONFIG_USB4} += thunderbolt/\nobj-y += gpu/drm/\n",
     "drivers/mmc/Makefile": "obj-$(CONFIG_MMC_SDHCI) += sdhci-core.o\n",
     "drivers/thunderbolt/Makefile": "obj-${CONFIG_USB4} := thunderbolt.o\nthunderbolt-objs := nhi.o\n",
-    "drivers/gpu/drm/Makefile": "obj-$(CONFIG_DRM_AMDGPU) += amd/amdgpu/\n",
+    "drivers/gpu/drm/Makefile": "obj-$(CONFIG_DRM_AMDGPU) += amd/amdgpu/\nobj-$(CONFIG_DRM_I915) += i915/\n",
     "drivers/gpu/drm/amd/amdgpu/Makefile": "obj-$(CONFIG_DRM_AMDGPU) += amdgpu.o\namdgpu-y := amdgpu_drv.o $(STRANGE_LIST)\n",
+    "drivers/gpu/drm/i915/Makefile": "gem-y += \\\n\tgem/object.o \\\n\tgem/mman.o\ngem-$(CONFIG_ACPI) += gem/acpi.o\nPXP := pxp/pxp.o\n"
+                                     "i915-y += \\\n\ti915_driver.o \\\n\t$(gem-y) \\\n\t$(PXP)\n"
+                                     "i915-$(CONFIG_DRM_I915_SELFTEST) += gem/selftests/huge.o\nobj-$(CONFIG_DRM_I915) += i915.o\n",
     "net/Makefile": "obj-$(CONFIG_INET) += ipv4/\n",
     "net/ipv4/Makefile": "obj-y := tcp.o\n",
     "arch/x86/Kbuild": "obj-$(CONFIG_KVM) += kvm/\n",
@@ -45,6 +48,18 @@ class TestKbuild(unittest.TestCase):
         self.assertEqual(self.at("fs/xfs/libxfs/xfs_bmap.c"), {("xfs", ("CONFIG_XFS_FS",))})
         self.assertEqual(self.at("drivers/mmc/sdhci-core.c"), {("sdhci_core", ("CONFIG_MMC", "CONFIG_MMC_SDHCI"))})
         self.assertEqual(self.at("drivers/thunderbolt/nhi.c"), {("thunderbolt", ("CONFIG_USB4",))})
+
+    def test_lists_inside_lists(self):
+        self.assertEqual(self.at("drivers/gpu/drm/i915/gem/object.c"), {("i915", ("CONFIG_DRM_I915",))})
+        self.assertEqual(self.at("drivers/gpu/drm/i915/pxp/pxp.c"), {("i915", ("CONFIG_DRM_I915",))})
+        self.assertEqual(self.at("drivers/gpu/drm/i915/gem/acpi.c"), {("i915", ("CONFIG_DRM_I915", "CONFIG_ACPI"))})
+        loop = K.places({"Kbuild": "obj-y += $(a-y)\na-y += $(b-y) x.o\nb-y += $(a-y)\n"})
+        self.assertEqual(loop, {"x": {("x", ())}})
+
+    def test_option_spans(self):
+        self.assertEqual(K.option_spans({"6.8": {"Kbuild": "CONFIG_OLD CONFIG_NET"}, "6.12": {"Kbuild": "CONFIG_NET"},
+                                         "7.0": {"Kbuild": "CONFIG_NET CONFIG_NEW"}}),
+                         {"CONFIG_NEW": ["7.0", ""], "CONFIG_OLD": ["", "6.8"]})
 
     def test_architecture(self):
         self.assertEqual(self.at("arch/x86/kvm/svm.c"), {("kvm_amd", ("ARCH_x86", "CONFIG_KVM", "CONFIG_KVM_AMD"))})
