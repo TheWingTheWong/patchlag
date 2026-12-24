@@ -13,6 +13,9 @@ import re
 import shutil
 import subprocess
 import sys
+import http.client
+import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -33,18 +36,17 @@ USER_AGENT = "patchlag/0.1 (+https://github.com/TheWingTheWong/patchlag)"
 
 
 def retry(fn, *args, tries: int = 4, wait: float = 2.0):
-    """Call fn(*args), retrying network errors with exponential backoff."""
-    import time
-    import urllib.error
+    """Call fn(*args), retrying network errors with exponential backoff. A failed git command counts
+    as one and gets longer pauses: Launchpad answers 503 for a minute or so when it is busy."""
     for i in range(tries):
         try:
             return fn(*args)
-        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+        except (urllib.error.URLError, http.client.HTTPException, TimeoutError, ConnectionError, subprocess.SubprocessError) as e:
             if isinstance(e, urllib.error.HTTPError) and e.code < 500 and e.code != 429:
                 raise
             if i == tries - 1:
                 raise
-            time.sleep(wait * 2 ** i)
+            time.sleep(wait * 2 ** i * (10 if isinstance(e, subprocess.SubprocessError) else 1))
 
 
 def raw_dir() -> Path:
@@ -128,9 +130,9 @@ def fetch_all(refresh: bool = False, names: list[str] | None = None) -> Path:
             todo.append((url, dest))
     jobs = [(retry, _download, u, d) for u, d in todo]
     if not names:
-        jobs = [(_clone, u, root / d) for d, u in CLONES.items() if refresh or not (root / d).exists()] + jobs
+        jobs = [(retry, _clone, u, root / d) for d, u in CLONES.items() if refresh or not (root / d).exists()] + jobs
         if refresh or not (root / "makefiles").exists():
-            jobs.insert(0, (_makefiles, root / "makefiles"))
+            jobs.insert(0, (retry, _makefiles, root / "makefiles"))
     if jobs:
         print(f"fetching {len(jobs)} source(s) into {root}", file=sys.stderr)
         with ThreadPoolExecutor(max_workers=4) as pool:
