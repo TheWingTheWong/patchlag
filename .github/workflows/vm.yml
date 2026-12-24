@@ -1,0 +1,26 @@
+name: real systems
+on:
+  push:
+    branches: [check]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  vm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: ubuntu-22.04, url: "https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-amd64.img"}
+          - {name: ubuntu-24.04, url: "https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img"}
+          - {name: ubuntu-26.04, url: "https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img"}
+          - {name: debian-12, url: "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-generic-amd64.qcow2"}
+          - {name: debian-13, url: "https://cloud.debian.org/images/cloud/trixie/latest/debian-13-generic-amd64.qcow2"}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -qy qemu-system-x86 cloud-image-utils
+      - run: sh tests/vm/boot.sh "${{ matrix.url }}" "$PWD/tests/vm/probe.sh" > probe.txt
+      - uses: actions/upload-artifact@v4
+        with: {name: "probe-${{ matrix.name }}", path: probe.txt}
