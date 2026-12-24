@@ -6,3 +6,5 @@ data/raw/
 .DS_Store
 *.egg-info/
 brag-output/
+site/feed/
+site/check.py

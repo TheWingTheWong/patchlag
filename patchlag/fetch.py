@@ -7,7 +7,9 @@ snapshot; pass refresh=True to pull new copies.
 
 from __future__ import annotations
 
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -57,17 +59,61 @@ def _download(url: str, dest: Path) -> None:
     tmp.replace(dest)
 
 
-UCT_GIT = "https://git.launchpad.net/ubuntu-cve-tracker"
+# Git repositories, cloned without history. Files are read straight from git.
+CLONES = {
+    "uct": "https://git.launchpad.net/ubuntu-cve-tracker",
+    "vulns": "https://git.kernel.org/pub/scm/linux/security/vulns.git",  # the kernel CNA's own records
+}
+# Kernel Makefiles, from one release per long-lived series and the newest one
+# (added at run time): enough to place files that have since moved.
+KERNEL_GIT = "https://github.com/torvalds/linux.git"
+KERNEL_TAGS = ["v5.15", "v6.1", "v6.6", "v6.8", "v6.12", "v6.18", "v7.0"]
 
 
-def _clone_tracker(root: Path) -> None:
-    """Newest commit of the Ubuntu CVE Tracker, without a checkout (files are read from git)."""
-    dest, tmp = root / "uct", root / "uct.part"
+def _git(*args: str) -> str:
+    return subprocess.run(["git", *args], check=True, timeout=900, stdout=subprocess.PIPE, text=True).stdout
+
+
+def _replace(dest: Path, make) -> None:
+    """Build a directory next to dest, then swap it in, so a failure leaves the old copy."""
+    tmp = dest.with_name(dest.name + ".part")
     shutil.rmtree(tmp, ignore_errors=True)
-    subprocess.run(["git", "clone", "-q", "--depth", "1", "--no-checkout", UCT_GIT, str(tmp)],
-                   check=True, timeout=900)
+    make(tmp)
     shutil.rmtree(dest, ignore_errors=True)
     tmp.replace(dest)
+
+
+def _clone(url: str, dest: Path) -> None:
+    _replace(dest, lambda tmp: _git("clone", "-q", "--depth", "1", "--no-checkout", url, str(tmp)))
+
+
+def _makefiles(dest: Path) -> None:
+    """dest/<tag>.json: {path: text} of every Makefile and Kbuild file of that kernel."""
+    out = _git("ls-remote", "--tags", "--refs", KERNEL_GIT, "v[0-9]*")
+    tags = re.findall(r"refs/tags/(v\d+\.\d+)$", out, re.M)
+    newest = max(tags, key=lambda t: tuple(map(int, t[1:].split("."))))
+
+    def make(tmp: Path) -> None:
+        tmp.mkdir(parents=True)
+
+        def one(tag: str) -> None:
+            old, src = dest / f"{tag}.json", tmp / tag
+            if old.exists():  # tags never change
+                shutil.copy(old, tmp)
+                return
+            _git("clone", "-q", "--depth", "1", "--filter=blob:none", "--no-checkout", "-c", "advice.detachedHead=false",
+                 "--branch", tag, KERNEL_GIT, str(src))
+            _git("-C", str(src), "sparse-checkout", "set", "--no-cone", "Makefile", "Kbuild")
+            _git("-C", str(src), "checkout", "-q")
+            names = [n for n in _git("-C", str(src), "ls-files").splitlines()
+                     if n.rsplit("/", 1)[-1] in ("Makefile", "Kbuild") and (src / n).is_file()]
+            (tmp / f"{tag}.json").write_text(json.dumps(
+                {n: (src / n).read_text("utf-8", "replace") for n in names}))
+            shutil.rmtree(src)
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            list(pool.map(one, dict.fromkeys(KERNEL_TAGS + [newest])))
+    _replace(dest, make)
 
 
 def fetch_all(refresh: bool = False, names: list[str] | None = None) -> Path:
@@ -80,11 +126,14 @@ def fetch_all(refresh: bool = False, names: list[str] | None = None) -> Path:
         dest = root / name
         if refresh or not dest.exists():
             todo.append((url, dest))
-    clone = not names and (refresh or not (root / "uct").exists())
-    if todo or clone:
-        print(f"fetching {len(todo) + clone} source(s) into {root}", file=sys.stderr)
+    jobs = [(retry, _download, u, d) for u, d in todo]
+    if not names:
+        jobs = [(_clone, u, root / d) for d, u in CLONES.items() if refresh or not (root / d).exists()] + jobs
+        if refresh or not (root / "makefiles").exists():
+            jobs.insert(0, (_makefiles, root / "makefiles"))
+    if jobs:
+        print(f"fetching {len(jobs)} source(s) into {root}", file=sys.stderr)
         with ThreadPoolExecutor(max_workers=4) as pool:
-            jobs = [pool.submit(_clone_tracker, root)] if clone else []
-            for fut in jobs + [pool.submit(_download, u, d) for u, d in todo]:
+            for fut in [pool.submit(fn, *args) for fn, *args in jobs]:
                 fut.result()
     return root

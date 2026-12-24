@@ -22,5 +22,5 @@ sudo qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 2048 -display none -daem
 trap 'sudo kill $(sudo cat "$work/qemu.pid") 2>/dev/null || true' EXIT
 o="-i key -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5"
 i=0; until ssh $o -p 2222 t@127.0.0.1 true 2>/dev/null; do i=$((i+1)); [ $i -lt 60 ] || { echo "guest never came up"; exit 1; }; sleep 3; done
-for f in "$@"; do scp -q $o -P 2222 "$f" t@127.0.0.1:; done
+for f in "$@"; do scp -qr $o -P 2222 "$f" t@127.0.0.1:; done
 ssh $o -p 2222 t@127.0.0.1 'bash -s' < "$script"

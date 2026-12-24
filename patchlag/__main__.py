@@ -2,16 +2,18 @@
 
   python -m patchlag build    fetch public data, join, write data/ + site/ + assets/
   python -m patchlag report   print the headline tables from data/observations.csv (offline)
+  python -m patchlag check    which open kernel bugs matter on this machine? (see check.py)
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
 from pathlib import Path
 
-from . import report
+from . import check, feed, report, sources
 from .build import build, read_csv, write_csv
 from .chart import km_svg
 from .fetch import fetch_all
@@ -107,8 +109,24 @@ def cmd_build(args) -> None:
     write_csv(obs, OBS)
     s = report.summarize(obs, as_of)
     s["diagnostics"] = diag
+    s["behind"] = write_feed(root, REPO / "site", obs, as_of)
     write_outputs(s)
     print_report(s)
+
+
+def write_feed(root: Path, site: Path, obs, as_of: Date) -> dict:
+    published = sources.kernel_cves(root, Date(1999, 1, 1))
+    for o in obs:
+        if o.cve in published:
+            published[o.cve] = min(published[o.cve], o.published)
+    shutil.copy(Path(check.__file__), site / "check.py")
+    return feed.write(root, site, obs, published, as_of, log=lambda m: print(m, file=sys.stderr))
+
+
+def cmd_feed(args) -> None:
+    summary = json.loads(SUMMARY.read_text())
+    Path(args.out).mkdir(parents=True, exist_ok=True)
+    write_feed(fetch_all(), Path(args.out), read_csv(OBS), Date.fromisoformat(summary["as_of"]))
 
 
 def write_outputs(s: dict) -> None:
@@ -139,11 +157,15 @@ def cmd_report(args) -> None:
     if args.write:
         old = json.loads(SUMMARY.read_text()) if SUMMARY.exists() else {}
         s["diagnostics"] = old.get("diagnostics", {})
+        s["behind"] = old.get("behind", {})
         write_outputs(s)
     print_report(s)
 
 
 def main(argv=None) -> None:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["check"]:  # has its own options, and also runs as a single file
+        sys.exit(check.main(argv[1:]))
     p = argparse.ArgumentParser(prog="patchlag", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build", help="fetch data and rebuild everything")
@@ -152,6 +174,10 @@ def main(argv=None) -> None:
     r = sub.add_parser("report", help="print headline numbers from the committed data")
     r.add_argument("--write", action="store_true", help="also rewrite summary.json, site data and chart")
     r.set_defaults(fn=cmd_report)
+    f = sub.add_parser("feed", help="write only the data feed, from the committed dataset")
+    f.add_argument("--out", default=str(REPO / "site"))
+    f.set_defaults(fn=cmd_feed)
+    sub.add_parser("check", help="which open kernel bugs matter on this machine?")
     args = p.parse_args(argv)
     args.fn(args)
 
