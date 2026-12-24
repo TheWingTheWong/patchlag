@@ -15,6 +15,58 @@
   "fedora:44": "Fedora 44",
   "fedora:45": "Fedora 45"
  },
+ "releases": [
+  {
+   "key": "debian:12",
+   "color": "#2a78d6",
+   "on": true
+  },
+  {
+   "key": "debian:13",
+   "color": "#6250d6",
+   "on": true
+  },
+  {
+   "key": "ubuntu:22.04",
+   "color": "#eb6834",
+   "on": true
+  },
+  {
+   "key": "ubuntu:24.04",
+   "color": "#eda100",
+   "on": true
+  },
+  {
+   "key": "ubuntu:26.04",
+   "color": "#e87ba4",
+   "on": true
+  },
+  {
+   "key": "rhel:8",
+   "color": "#008300",
+   "on": false
+  },
+  {
+   "key": "rhel:9",
+   "color": "#1baf7a",
+   "on": true
+  },
+  {
+   "key": "rhel:10",
+   "color": "#e34948",
+   "on": false
+  },
+  {
+   "key": "fedora:44",
+   "color": "#0f8ea3",
+   "on": true
+  },
+  {
+   "key": "fedora:45",
+   "color": "#7d6149",
+   "on": false
+  }
+ ],
  "kev": {
   "debian:12": {
    "n": 59,

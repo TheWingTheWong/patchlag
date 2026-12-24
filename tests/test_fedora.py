@@ -3,7 +3,9 @@
 import unittest
 from unittest import mock
 
-from patchlag import fedora as F
+from patchlag import distros, fedora as F, upstream_kernel as K
+from patchlag.context import Context
+from patchlag.distros import fedora as adapter
 from patchlag.model import Date
 
 BUILDS = {
@@ -19,23 +21,23 @@ GA, AS_OF = Date(2026, 4, 28), Date(2026, 7, 1)
 
 class TestFedora(unittest.TestCase):
     def setUp(self):
-        self.tl = F.timeline(BUILDS, GA, AS_OF)
+        self.tl = K.timeline(BUILDS, GA, AS_OF)
 
     def exposure(self, day, ranges):
-        st, k = F.exposure(self.tl, day, ranges)
+        st, k = K.exposure(self.tl, day, ranges)
         return st, k and k[3]
 
     def test_version_order_is_numeric(self):
-        self.assertEqual(F.parse_version("7.2.10-200.fc44"), (7, 2, 10))
-        self.assertLess(F.parse_version("7.2.9-200.fc44"), F.parse_version("7.2.10-200.fc44"))
-        self.assertEqual(F.parse_version("6.19"), (6, 19, 0))
-        self.assertEqual(F.parse_version("0"), (0, 0, 0))
+        self.assertEqual(K.parse_version("7.2.10-200.fc44"), (7, 2, 10))
+        self.assertLess(K.parse_version("7.2.9-200.fc44"), K.parse_version("7.2.10-200.fc44"))
+        self.assertEqual(K.parse_version("6.19"), (6, 19, 0))
+        self.assertEqual(K.parse_version("0"), (0, 0, 0))
 
     def test_timeline_starts_at_release_and_never_goes_back(self):
         self.assertEqual([k[3] for k in self.tl], ["FEDORA-B", "FEDORA-C", "FEDORA-D", "FEDORA-E"])
 
     def test_timeline_stops_at_the_snapshot_date(self):
-        self.assertEqual(F.timeline(BUILDS, GA, Date(2026, 6, 10))[-1][3], "FEDORA-D")
+        self.assertEqual(K.timeline(BUILDS, GA, Date(2026, 6, 10))[-1][3], "FEDORA-D")
 
     def test_fixed_by_the_first_unaffected_kernel(self):
         self.assertEqual(self.exposure(Date(2026, 5, 1), [((6, 0, 0), (7, 0, 5))]), ("fixed", "FEDORA-C"))
@@ -61,11 +63,14 @@ class TestFedora(unittest.TestCase):
               "CVE-3": [((9, 0, 0), None)], "CVE-4": [((6, 0, 0), None)]}
         pub = {"CVE-1": Date(2026, 5, 1), "CVE-2": Date(2026, 5, 1), "CVE-3": Date(2026, 5, 1),
                "CVE-4": Date(2026, 1, 1)}  # CVE-4 predates the release
-        with mock.patch.object(F, "kernels", lambda network=True: {"44": BUILDS}):
-            table, adv = F.status(rg, pub, AS_OF)
+        ctx = Context(None, {}, pub, distros.RELEASE_BY_KEY, distros.KERNEL_PACKAGES, AS_OF, published=pub)
+        ctx.ranges = rg
+        with mock.patch.object(F, "kernels", lambda rels, network=True: {"44": BUILDS}):
+            table, adv, archive = adapter.read(ctx)
         self.assertEqual(set(table), {("CVE-1", "fedora:44", "kernel"), ("CVE-2", "fedora:44", "kernel")})
         self.assertEqual(adv[("CVE-1", "fedora:44", "kernel")], [(Date(2026, 5, 10), "FEDORA-C", "7.0.6-200.fc44")])
         self.assertEqual(table[("CVE-2", "fedora:44", "kernel")]["status"], "open")
+        self.assertEqual(archive, {})  # Bodhi gives every kernel an update id
 
     def test_cache_only_needs_the_newest_page(self):
         def doc(*names, pages=3):

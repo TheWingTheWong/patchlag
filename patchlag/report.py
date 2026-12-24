@@ -7,14 +7,12 @@ import datetime
 import statistics
 from collections import defaultdict
 
+from .distros import KERNEL_PACKAGES, RELEASE_BY_KEY, RELEASES
 from .model import Date, Observation
-from .sources import RELEASE_BY_KEY
 from .survival import kaplan_meier, logrank
 
-MAIN_RELEASES = ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04",
-                 "rhel:8", "rhel:9", "rhel:10", "fedora:44", "fedora:45"]
-PRO_RELEASES = ["ubuntu:22.04:pro", "ubuntu:24.04:pro", "ubuntu:26.04:pro"]
-KERNEL_PACKAGES = {"linux", "kernel"}
+MAIN_RELEASES = [r.key for r in RELEASES if r.track == "main"]
+PRO_RELEASES = [r.key for r in RELEASES if r.track != "main"]
 # Browsers ship as snaps on Ubuntu (outside the deb security tracker) and
 # Chromium is not in RHEL, so exploited browser CVEs would compare different
 # things across distros. They are reported on their own.
@@ -27,7 +25,7 @@ def is_browser(o: Observation) -> bool:
 
 
 def is_kernel(o: Observation) -> bool:
-    return o.cohort == "kernel" or o.package in KERNEL_PACKAGES
+    return o.cohort == "kernel" or o.package in KERNEL_PACKAGES.values()
 
 
 def cohort(obs: list[Observation], name: str) -> list[Observation]:
@@ -278,7 +276,9 @@ def summarize(obs: list[Observation], as_of: Date, kev_meta: dict | None = None)
     ker_curves = by_release(ker, MAIN_RELEASES, as_of)
     s = {
         "as_of": as_of.isoformat(),
-        "labels": {k: RELEASE_BY_KEY[k].label for k in RELEASE_BY_KEY},
+        "labels": {r.key: r.label for r in RELEASES},
+        # What the site draws, in this order.
+        "releases": [{"key": r.key, "color": r.color, "on": r.default_on} for r in RELEASES if r.track == "main"],
         "kev": kev_curves,
         "kev_from_listing": by_release(kev, MAIN_RELEASES, as_of, start="kev"),
         "kev_browsers": by_release(browsers, MAIN_RELEASES, as_of),

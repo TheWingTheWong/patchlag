@@ -1,0 +1,37 @@
+name: Add a distro
+description: Suggest a distro, or say you are working on one
+title: "Add a distro: "
+labels: ["distro"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [CONTRIBUTING.md](https://github.com/TheWingTheWong/patchlag/blob/main/CONTRIBUTING.md) explains what patchlag needs. It is fine to leave answers blank if you don't know.
+  - type: input
+    id: distro
+    attributes:
+      label: Distro and releases
+      placeholder: Alpine 3.22 and 3.23
+    validations:
+      required: true
+  - type: textarea
+    id: open
+    attributes:
+      label: Where does it say which CVEs are still unfixed?
+      description: A link to the tracker or feed. Or say that it ships upstream kernels almost unmodified.
+  - type: textarea
+    id: dates
+    attributes:
+      label: Where does it say when a fix reached users?
+      description: A link, and what the date means (in the stable repository, built, uploaded, announced).
+  - type: textarea
+    id: second
+    attributes:
+      label: What could we check it against?
+      description: A second source for the same facts, such as advisory pages or changelogs.
+  - type: checkboxes
+    id: work
+    attributes:
+      label: Will you work on it?
+      options:
+        - label: Yes, I plan to send a pull request

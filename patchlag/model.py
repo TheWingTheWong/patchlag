@@ -22,10 +22,13 @@ def parse_date(s: str | None) -> Date | None:
 
 @dataclass(frozen=True)
 class Release:
-    distro: str          # "debian", "ubuntu", "rhel", "fedora"
+    distro: str          # "debian"
     version: str         # "12", "24.04", "9"
-    released: Date       # general availability
-    track: str = "main"  # "main" or "pro" (Ubuntu Pro / ESM)
+    released: Date       # general availability; for a rolling distro, the day we start counting
+    track: str = "main"  # "main", or a paid stream reported on its own: "pro" (Ubuntu Pro / ESM)
+    color: str = ""      # on the charts; needed for "main"
+    default_on: bool = False  # shown on the site before anyone clicks
+    name: str = ""       # "Debian"; filled in from the module's LABEL
 
     @property
     def key(self) -> str:
@@ -34,8 +37,7 @@ class Release:
 
     @property
     def label(self) -> str:
-        names = {"debian": "Debian", "ubuntu": "Ubuntu", "rhel": "RHEL", "fedora": "Fedora", "alma": "AlmaLinux"}
-        s = f"{names.get(self.distro, self.distro)} {self.version}"
+        s = f"{self.name or self.distro} {self.version}"
         return s if self.track == "main" else f"{s} ({self.track})"
 
 
