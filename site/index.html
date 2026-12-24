@@ -16,6 +16,22 @@
     <p class="aside" id="fedora"></p>
   </header>
 
+  <section class="panel check">
+    <h2>Which of these matter on your machine?</h2>
+    <p class="sub">Most open kernel bugs sit in code your machine never runs. This compares your kernel's build options and loaded modules with every open CVE and lists the severe ones that are left.</p>
+    <div class="cmd"><code id="cmd">curl -sSfL https://thewingthewong.github.io/patchlag/check.py | python3 -</code><button id="copy" type="button">Copy</button></div>
+    <p class="sub">No root, no install, and nothing about your machine is sent anywhere. It is <a href="https://github.com/TheWingTheWong/patchlag/blob/main/patchlag/check.py">one readable Python file</a>. Works on Ubuntu (AWS, Azure and Google Cloud kernels too), Debian, Fedora, Arch and other distributions that ship upstream kernels.</p>
+    <pre id="sample" aria-label="Example output from a stock Ubuntu 24.04 cloud server"></pre>
+  </section>
+
+  <section class="panel" id="behind" hidden>
+    <h2>Fixed elsewhere, still open here</h2>
+    <p class="sub">Severe kernel bugs (rated 7 or higher by the kernel team, or known to be exploited) that another distribution has already fixed. Once a fix is public, so is the bug.</p>
+    <div class="seg" id="behindtabs" role="group" aria-label="Release"></div>
+    <p id="behindline"></p>
+    <div id="behindtable" class="scroll"></div>
+  </section>
+
   <section class="tiles" id="tiles" aria-label="Headline numbers"></section>
 
   <section class="panel">
@@ -62,5 +78,6 @@
 </main>
 <div class="tip" id="tip" role="status" aria-live="polite"></div>
 <script src="app.js"></script>
+<script src="behind.js"></script>
 </body>
 </html>

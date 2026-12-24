@@ -47,3 +47,13 @@ pre { background: #f1f0ec; padding: 12px 14px; border-radius: 8px; overflow-x: a
 .bar { display: inline-block; height: 10px; border-radius: 0 3px 3px 0; vertical-align: middle; }
 a { color: #1c5cab; }
 @media (max-width: 640px) { header h1 { font-size: 26px; } .lede { font-size: 17px; } }
+.check { border-color: #bdbbb3; }
+.cmd { display: flex; align-items: center; gap: 10px; background: #111; color: #fff; border-radius: 8px; padding: 10px 12px; margin: 10px 0; }
+.cmd code { flex: 1; overflow-x: auto; white-space: nowrap; font-size: 14px; }
+.cmd button { border: 1px solid #555; background: #2a2a2a; color: #fff; border-radius: 6px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; }
+.cmd button:hover { background: #3a3a3a; }
+.check pre { font-size: 12.5px; line-height: 1.45; margin-bottom: 4px; }
+.scroll { overflow-x: auto; }
+#behindtable td:nth-child(2), #behindtable th:nth-child(2), #behindtable td:nth-child(4), #behindtable th:nth-child(4),
+#behindtable td:nth-child(5), #behindtable th:nth-child(5) { text-align: left; }
+#behindtable td:first-child { white-space: nowrap; }
