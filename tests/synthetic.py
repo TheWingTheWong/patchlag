@@ -93,6 +93,18 @@ def write_raw(root: Path) -> None:
     (uct / "active" / "CVE-2025-1000").write_text("Candidate: CVE-2025-1000\njammy_openssl: needed\n"
                                                   "jammy_openssl3-compat: needs-triage\n"
                                                   "noble_openssl: released (3.0.13-0ubuntu3.4)\n")
-    git = ["git", "-C", str(uct), "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+    # kernel.org's CVE records, for distros whose state follows from upstream versions
+    for cve, fixed in (("CVE-2026-6000", None), ("CVE-2026-6001", "7.0.10"), ("CVE-2026-6002", "7.1"),
+                       ("CVE-2026-6003", "7.2"), ("CVE-2026-6004", "7.3")):
+        rows = [{"version": "0", "status": "affected", "versionType": "semver", "lessThan": fixed or "99.0"}]
+        f = root / "vulns" / "cve" / "published" / "2026" / f"{cve}.json"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps({"containers": {"cna": {"title": cve, "affected": [{"defaultStatus": "unaffected", "versions": rows}]}}}))
+    for repo in (uct, root / "vulns"):
+        commit(repo)
+
+
+def commit(path: Path) -> None:
+    git = ["git", "-C", str(path), "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
     for cmd in (["init", "-q"], ["add", "."], ["commit", "-qm", "x"]):
         subprocess.run([*git, *cmd], check=True)

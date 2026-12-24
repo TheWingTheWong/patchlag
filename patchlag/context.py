@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
 
-from . import sources
+from . import cna
 from .model import Date, Release
 
 Key = tuple[str, str, str]  # (cve, release key, source package)
@@ -34,7 +34,10 @@ class Context:
     @cached_property
     def ranges(self) -> dict[str, list[tuple]]:
         """Kernel CVE -> [(introduced, fixed or None)] upstream version ranges."""
-        return self.memo("kernel_ranges", lambda: sources.kernel_ranges(self.root, set(self.kernel)))
+        return self.memo("kernel_ranges", self._ranges)
+
+    def _ranges(self) -> dict[str, list[tuple]]:
+        return {c: r["ranges"] for c, r in cna.records(self.root).items() if c in self.kernel}
 
     def memo(self, name: str, fn, *inputs: str):
         """Cache a slow reader's result next to the raw files (local only).

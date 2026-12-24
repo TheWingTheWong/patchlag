@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from patchlag import cna, feed, ubuntu_cve
+from patchlag.check import debian_key
 from patchlag.model import Date, Observation
 
 NET = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
@@ -24,6 +25,10 @@ def repo(path: Path, files: dict[str, str]) -> None:
 
 def record(title, files, score=None):
     c = {"title": title, "affected": [{"programFiles": files}, {"programFiles": files}]}
+    if score:
+        c["affected"][1].update(defaultStatus="affected", versions=[
+            {"version": "6.2", "status": "affected"}, {"version": "0", "lessThan": "6.2", "status": "unaffected", "versionType": "semver"},
+            {"version": "6.12.9", "lessThanOrEqual": "*", "status": "unaffected", "versionType": "original_commit_for_fix"}])
     if score:
         c["metrics"] = [{"cvssV3_1": {"baseScore": score, "vectorString": NET}}]
     return json.dumps({"containers": {"cna": c}})
@@ -62,7 +67,7 @@ class TestFeed(unittest.TestCase):
     def test_records(self):
         self.assertEqual(set(self.records), {"CVE-2026-1", "CVE-2026-2", "CVE-2026-3"})
         self.assertEqual(self.records["CVE-2026-1"], {"title": "tcp: a <bad> & big hole", "files": ["net/ipv4/tcp.c"],
-                                                      "score": 9.8, "vector": NET.split("/", 1)[1]})
+                                                      "ranges": [((6, 2, 0), (6, 12, 9))], "score": 9.8, "vector": NET.split("/", 1)[1]})
 
     def test_ubuntu_packages(self):
         got = feed.ubuntu_kernels(self.root, set(self.records))
@@ -90,6 +95,36 @@ class TestFeed(unittest.TestCase):
         doc = ET.fromstring(feed.rss("ubuntu:24.04", rows, Date(2026, 12, 24)))
         self.assertEqual(doc.find("channel/item/title").text, "CVE-2026-1: tcp: a <bad> & big hole")
         self.assertIn("Fixed in Fedora 44 on 2026-11-28", doc.find("channel/item/description").text)
+
+    def test_version_ranges(self):
+        sem = lambda v, st, **k: {"version": v, "status": st, "versionType": "semver", **k}
+        block = {"defaultStatus": "affected", "versions": [
+            {"version": "abc", "lessThan": "def", "status": "affected", "versionType": "git"}, {"version": "5.10", "status": "affected"},
+            sem("0", "unaffected", lessThan="5.10"), sem("5.15.9", "unaffected", lessThanOrEqual="5.15.*"),
+            sem("6.12.5", "unaffected", lessThanOrEqual="6.12.*")]}
+        fixed = {"version": "6.13", "status": "unaffected", "lessThanOrEqual": "*", "versionType": "original_commit_for_fix"}
+        listed = {"defaultStatus": "unaffected", "versions": [sem("5.4.7", "affected", lessThan="5.4.20")]}
+        early = [((5, 10, 0), (5, 15, 9)), ((5, 16, 0), (6, 12, 5))]
+        self.assertEqual(cna.version_ranges([block]), early + [((6, 13, 0), None)])  # mainline not fixed yet
+        block["versions"].append(fixed)
+        self.assertEqual(cna.version_ranges([block, listed]), [((5, 4, 7), (5, 4, 20))] + early)
+        # A fix in a series older than the bug's mainline version must not hide the mainline range.
+        block["versions"] = [sem("0", "unaffected", lessThan="6.19"), sem("6.12.122", "unaffected", lessThanOrEqual="6.12.*"),
+                             {**fixed, "version": "7.1"}]
+        self.assertEqual(cna.version_ranges([block]), [((6, 19, 0), (7, 1, 0))])
+
+    def test_newer_series_on_an_older_debian(self):
+        doc = {"linux": {}, "linux-6.12": {}}
+        st = lambda fixed: {"status": "resolved", "fixed_version": fixed} if fixed else {"status": "open"}
+        doc["linux"]["CVE-2026-1"] = {"releases": {"bookworm": st("6.1.9-1"), "trixie": st("6.12.5-1")}}
+        doc["linux"]["CVE-2026-2"] = {"releases": {"bookworm": st("6.1.9-1"), "trixie": st("")}}
+        doc["linux"]["CVE-2026-3"] = {"releases": {"bookworm": st(""), "trixie": st("6.12.7-1")}}
+        doc["linux-6.12"]["CVE-2026-1"] = {"releases": {"bookworm": st("6.12.5-1~deb12u1")}}
+        (self.root / "debian_tracker.json").write_text(json.dumps(doc))
+        got = feed.debian_kernels(self.root, set(self.records))[("12", "linux-6.12")]
+        self.assertEqual(got, {"CVE-2026-1": "6.12.5-1~deb12u1", "CVE-2026-2": "!open", "CVE-2026-3": "6.12.7-1~"})
+        self.assertLess(debian_key("6.12.7-1~"), debian_key("6.12.7-1~deb12u1"))
+        self.assertGreater(debian_key("6.12.7-1~"), debian_key("6.12.5-1~deb12u1"))
 
     def test_a_shipped_pending_fix_gets_the_published_version(self):
         systems = {("ubuntu", "22.04", "linux"): {"CVE-1": "!pending 5.15.0-217.227", "CVE-2": "!needed", "CVE-3": "!pending 5.15.0-218.228"}}

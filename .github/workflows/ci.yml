@@ -2,6 +2,8 @@ name: ci
 on:
   push:
   pull_request:
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -17,3 +19,5 @@ jobs:
         run: python -m unittest discover -s tests -t . -v
       - name: headline numbers reproduce from the committed data
         run: python -m patchlag report
+      - name: no placeholders left in the docs
+        run: "! grep -nE '^(SAMPLE|BUILT|TODO)$' *.md"

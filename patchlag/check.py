@@ -7,9 +7,9 @@ Thousands of kernel CVEs are published every month. This lists the ones that are
 unfixed in the kernel you are running AND sit in code that kernel has built in or
 loaded, worst first, and says who has already shipped the fix.
 
-It needs no root and no packages. It downloads two public files from the patchlag
-feed and compares them with this machine locally. Nothing about the machine is
-sent anywhere. For a server without internet access:
+It needs no root and no packages. It downloads the public lists for your kernel
+package and compares them with this machine locally: your modules, options and
+results stay here. For a server without internet access:
 
     python3 check.py --collect > facts.json     # on the server
     python3 check.py --facts facts.json         # anywhere else
@@ -20,7 +20,9 @@ What it can and cannot say: see "What check does" in the patchlag README.
 from __future__ import annotations
 
 import argparse
+import datetime
 import gzip
+import http.client
 import json
 import os
 import re
@@ -66,6 +68,14 @@ def _drivers() -> dict:
     return out
 
 
+def _container() -> bool:
+    if any(map(os.path.exists, ("/.dockerenv", "/run/.containerenv", "/run/systemd/container", "/dev/lxd"))):
+        return True
+    root = [ln.split()[2] for ln in _read("/proc/mounts").splitlines() if len(ln.split()) > 2 and ln.split()[1] == "/"]
+    return bool(os.environ.get("container") or os.environ.get("KUBERNETES_SERVICE_HOST")) or (
+        "overlay" in root and not os.path.exists("/lib/modules/" + os.uname().release))
+
+
 def collect() -> dict:
     """Everything the check looks at. No host name, addresses, users or serial numbers."""
     u = os.uname()
@@ -90,7 +100,7 @@ def collect() -> dict:
         "drivers": _drivers(),
         "filesystems": sorted({ln.split()[2].split(".")[0] for ln in _read("/proc/mounts").splitlines() if len(ln.split()) > 2}),
         "known_filesystems": sorted(ln.split()[-1] for ln in _read("/proc/filesystems").splitlines() if ln.split()),
-        "container": bool(os.path.exists("/.dockerenv") or os.path.exists("/run/.containerenv")),
+        "container": _container(),
     }
 
 
@@ -111,7 +121,10 @@ def debian_key(v: str) -> tuple:
 
 def upstream_key(v: str) -> tuple:
     m = re.match(r"(\d+)\.(\d+)(?:\.(\d+))?", v)
-    return tuple(int(x or 0) for x in m.groups()) if m else (0, 0, 0)
+    if not m:
+        return 0, 0, 0
+    patch = -1 if "-rc" in v else int(m.group(3) or 0)  # 7.1-rc3 comes before 7.1
+    return int(m.group(1)), int(m.group(2)), patch
 
 
 # ------------------------------------------------------------- which kernel
@@ -120,43 +133,68 @@ class Unsupported(Exception):
     pass
 
 
+# Kernels that carry fixes their version number does not show, and that patchlag has no fix list for.
+BACKPORTS = re.compile(r"\.el\d|\.amzn\d|\.cm\d|\.azl\d|uek|-pve$|-tegra$|\.oe\d|-default$|lve")
+BACKPORT_IDS = {"rhel", "centos", "rocky", "almalinux", "ol", "amzn", "sles", "sled", "sl-micro", "opensuse-leap", "openEuler"}
+# Kernels that are upstream's, give or take a few patches.
+UPSTREAM = re.compile(r"\.fc\d+\.|-arch\d+-\d+$|-microsoft-standard-WSL2|-\d+-(lts|virt|stable)$|-gentoo|-MANJARO$|^\d+\.\d+(\.\d+)?$")
+
+
+def series(v: str) -> str:
+    return ".".join(v.split(":")[-1].split(".")[:2])
+
+
+def _fix_list(index: dict, distro: str, own: str, only: str, names: list, version: str) -> dict | None:
+    """The fix list for this kernel. Its series must match: comparing a 6.17 kernel with the 6.8 list
+    would call every bug fixed. In a container the kernel is the host's, so other releases count too."""
+    systems = [distro + "-" + only] if only else sorted((s for s in index["systems"] if s.startswith(distro + "-")),
+                                                        key=lambda s: s != own)
+    for s in systems:
+        for n in names:
+            if index["systems"].get(s, {}).get(n) == series(version):
+                return {"kind": "list", "system": s, "package": n, "version": version}
+    return None
+
+
 def identify(facts: dict, index: dict) -> dict:
-    """How to judge this kernel: against a distro's fix list, or by upstream version."""
+    """How to judge this kernel: against a distribution's fix list, or by upstream version."""
     if facts["system"] != "Linux":
         raise Unsupported("this checks Linux kernels; run it on the Linux machine itself")
-    ident, ver = facts["os"]["ID"], facts["os"]["VERSION_ID"]
-    rel = facts["release"]
-    sig = re.match(r"Ubuntu (\d+\.\d+\.\d+-\d+\.\d+\S*?)-([a-z][\w-]*) ", facts["signature"] + " ")
+    ident, ver, rel, label = facts["os"]["ID"], facts["os"]["VERSION_ID"], facts["release"], facts["os"]["PRETTY_NAME"]
+    own = ident + "-" + ver
+    sig = re.match(r"Ubuntu (\d\S*?)-([a-z][\w-]*)( |$)", facts["signature"])
     if sig:  # an Ubuntu kernel says so itself, even seen from inside a container
-        system = "ubuntu-" + ver if ident == "ubuntu" else ""
-        have = index["systems"].get(system, [])
-        flavour = sig.group(2)
-        guess = facts["package"] if facts["package"] in have else ""
-        if not guess:
-            plain = flavour.startswith(("generic", "virtual"))
-            guess = next((p for p in ("linux" if plain else "", "linux-" + flavour) if p in have), "")
-        if not guess:
+        version, flavour = sig.group(1), sig.group(2)
+        host = re.search(r"~(\d\d\.\d\d)", version)
+        base = "linux" if flavour.startswith(("generic", "virtual")) else "linux-" + flavour.split("-")[0]
+        names = [facts["package"]] if facts["package"] else [base] + (
+            # Kernels brought back to an older release carry its number (~22.04.1); only OEM ones do not.
+            [("linux-hwe" if base == "linux" else base) + "-" + series(version)] if host or base == "linux-oem" else [])
+        t = _fix_list(index, "ubuntu", own, host.group(1) if host else "", names, version)
+        if not t:
             raise Unsupported("no fix list for this Ubuntu kernel (%s, package %s)" % (rel, facts["package"] or "unknown"))
-        return {"kind": "list", "system": system, "package": guess, "version": re.sub(r"~.*", "", sig.group(1))
-                if "~" not in sig.group(1) else sig.group(1), "label": facts["os"]["PRETTY_NAME"]}
-    deb = re.search(r"Debian (\d\S*)", facts["version"])
-    if deb:
-        system = "debian-" + (ver or "")
-        have = index["systems"].get(system, [])
-        base = ".".join(deb.group(1).split(".")[:2])
-        package = "linux-" + base if "~bpo" not in deb.group(1) and "linux-" + base in have else "linux"
-        if package in have and "~bpo" not in deb.group(1):
-            return {"kind": "list", "system": system, "package": package, "version": deb.group(1),
-                    "label": facts["os"]["PRETTY_NAME"]}
-    if re.search(r"\.(el|amzn|cm|azl)\w*[._]?|\buek\b", rel) or ident in ("rhel", "centos", "rocky", "almalinux", "ol", "amzn",
-                                                                       "sles", "sled", "opensuse-leap"):
-        raise Unsupported("%s backports fixes without changing the upstream version, and patchlag has no fix list for "
-                          "it yet. You can add one: https://github.com/TheWingTheWong/patchlag/blob/main/CONTRIBUTING.md"
-                          % (facts["os"]["PRETTY_NAME"] or rel))
-    if upstream_key(rel) == (0, 0, 0):
+        return dict(t, label=label)
+    if "-Ubuntu" in facts["version"]:
+        raise Unsupported("this Ubuntu kernel (%s) does not say which build it is: /proc/version_signature is missing" % rel)
+    deb = re.search(r"Debian (?:\d+:)?(\d\S*)", facts["version"])
+    if deb and re.search(r"Debian \d+\.\d+\.\d+-\d+(\+deb\d+u\d+)?(~deb\d+u\d+)?( |$)", facts["version"]):
+        version = deb.group(1)
+        rebuilt = re.search(r"~deb(\d+)u", version)
+        t = _fix_list(index, "debian", own, rebuilt.group(1) if rebuilt else "",
+                      ["linux-" + series(version)] if rebuilt else ["linux"], version)
+        if t:
+            return dict(t, label=label)
+    tumbleweed = ident == "opensuse-tumbleweed"
+    if not tumbleweed and (BACKPORTS.search(rel) or (ident in BACKPORT_IDS and not deb)):
+        raise Unsupported("this kernel (%s) gets fixes without its version number showing it, and patchlag has no fix list "
+                          "for it yet. You can add one: https://github.com/TheWingTheWong/patchlag/blob/main/CONTRIBUTING.md" % rel)
+    base = re.match(r"\d+\.\d+(\.\d+)?", deb.group(1) if deb else rel)
+    if not base:
         raise Unsupported("cannot read the kernel version %r" % rel)
-    return {"kind": "upstream", "system": "", "package": "", "version": re.match(r"[\d.]+", rel).group(0).strip("."),
-            "label": facts["os"]["PRETTY_NAME"]}
+    rc = re.search(r"-(?:0\.)?(rc\d+)", rel)
+    exact = tumbleweed or bool(UPSTREAM.search(rel)) or (deb is not None and "+rpt" not in facts["version"])
+    return {"kind": "upstream", "system": "", "package": "", "version": base.group(0) + ("-" + rc.group(1) if rc else ""),
+            "label": label, "estimate": not exact}
 
 
 # ------------------------------------------------------------------ judging
@@ -165,8 +203,10 @@ ARCH = {"x86_64": "x86", "i686": "x86", "aarch64": "arm64", "armv7l": "arm", "pp
         "riscv64": "riscv", "loongarch64": "loongarch"}
 
 
+# File systems served by a module of another name.
+FILESYSTEM = {"ext2": "ext4", "ext3": "ext4", "fuseblk": "fuse", "virtiofs": "fuse", "nfs4": "nfs", "smb3": "cifs"}
 # Debian and Ubuntu patch these files into a module of another name.
-RENAMED = {"binder": "binder_linux", "binder_alloc": "binder_linux"}
+RENAMED = {"binder": "binder_linux", "binder_alloc": "binder_linux", "binderfs": "binder_linux"}
 
 
 def judge_places(places: list, facts: dict, spans: dict | None = None) -> list:
@@ -178,7 +218,8 @@ def judge_places(places: list, facts: dict, spans: dict | None = None) -> list:
     config, arch = facts["config"], "ARCH_" + ARCH.get(facts["machine"], facts["machine"])
     loaded, builtin, disk = set(facts["loaded"]), set(facts["builtin"]), set(facts["on_disk"])
     drivers = facts["drivers"]
-    idle_fs = set(facts["known_filesystems"]) - set(facts["filesystems"])
+    mounted = {FILESYSTEM.get(f, f) for f in facts["filesystems"]}
+    idle_fs = set(facts["known_filesystems"]) - mounted
 
     def one(module: str, options: list) -> str:
         module = RENAMED.get(module, module)
@@ -257,7 +298,26 @@ def assess(facts: dict, target: dict, kernel: dict, status: dict | None) -> dict
                      "published": e.get("p"), "exploited": e.get("k"), "fixed_in": fix, "state": state,
                      "fixed_elsewhere": [f for f in e.get("f", []) if f[0].replace(":", "-") != target["system"]]})
     rows.sort(key=lambda r: (r["exploited"] is None, -(r["score"] or 0), not remote(r), r["cve"]))
-    return {"as_of": kernel["as_of"], "labels": kernel.get("labels", {}), "kernel": facts["release"], "target": target, "counts": total, "cves": rows}
+    return {"as_of": kernel["as_of"], "notes": notes(facts, target, kernel["as_of"], rows), "labels": kernel.get("labels", {}), "kernel": facts["release"], "target": target, "counts": total, "cves": rows}
+
+
+def notes(facts: dict, target: dict, as_of: str, rows: list) -> list:
+    """What the reader has to know before trusting the numbers."""
+    out = []
+    gone = sum(r["state"] == "end-of-life" for r in rows)
+    if gone * 2 > len(rows):
+        out.append("This kernel series no longer gets fixes. Move to a newer one: updating this one will not help.")
+    if target.get("estimate"):
+        out.append("This looks like a vendor or custom kernel. It is judged by its upstream version alone, so bugs its "
+                   "makers fixed themselves are still counted as open.")
+    if facts.get("container"):
+        out.append("This is a container: the kernel belongs to the host. Run this on the host for an exact answer.")
+    if not facts["config"]:
+        out.append("The kernel's build options are not readable here, so more code was assumed to be running.")
+    age = (datetime.date.today() - datetime.date(*map(int, as_of.split("-")))).days
+    if age > 3:
+        out.append("The data is %d days old, so newer bugs and fixes are missing." % age)
+    return out
 
 
 def remote(r: dict) -> bool:
@@ -295,6 +355,8 @@ def text(res: dict, show: int, color: bool) -> str:
     out = ["", b("%s, kernel %s" % (t["label"] or "Linux", res["kernel"])),
            dim("judged %s, data from %s" % ("against %s's own fix list (%s)" % (t["system"].split("-")[0].title(), t["package"])
                                               if t["kind"] == "list" else "by upstream version " + t["version"], res["as_of"])), ""]
+    for note in res["notes"]:
+        out += textwrap.wrap("Note: " + note, 100, subsequent_indent="      ") + [""]
     if not c["open"]:
         return "\n".join(out + ["No known kernel CVE is open in this version.", ""])
     out += ["%7s  known kernel CVEs are open in this version" % n(c["open"]),
@@ -302,7 +364,7 @@ def text(res: dict, show: int, color: bool) -> str:
             "%7s  are in drivers or modules that are not in use right now" % n(c[DORMANT]),
             b("%7s  are in code that is running" % n(c[RUNNING])),
             b("%7s  of those are severe (rated %.0f or higher, or known to be exploited)" % (n(len(bad)), SEVERE)), ""]
-    known = [r for r in run if r["exploited"]]
+    known = [r for r in res["cves"] if r["exploited"] and r["where"] != ABSENT]
     if known:
         out += [b("%d known to be exploited in the wild: %s" % (len(known), ", ".join(r["cve"] for r in known[:6]))), ""]
     if fixable:
@@ -313,13 +375,16 @@ def text(res: dict, show: int, color: bool) -> str:
         else:
             out += [b("A newer kernel") + " fixes %s of the running ones, %s severe (kernel.org has them all fixed in %s)."
                     % (n(len(fixable)), n(k), newest)]
+    elif t["kind"] == "list" and waiting:
+        out += ["This kernel has every fix %s has shipped for it. The rest can only wait or be worked around."
+                % t["system"].split("-")[0].title()]
     if waiting:
         else_ = [r for r in waiting if r["fixed_elsewhere"]]
         out += [b("No fix here yet") + " for %s, %s severe. Another distribution has already fixed %s of them."
                 % (n(len(waiting)), n(sum(map(severe, waiting))), n(len(else_)))]
     order = sorted(bad, key=lambda r: (r["exploited"] is None, not remote(r), -(r["score"] or 0), r["cve"]))
     if order:
-        out += ["", b("Look at these first") + dim("  (network-reachable first; full list: --json)"), ""]
+        out += ["", b("Look at these first") + dim("  (score and reach as rated by kernel.org; full list: --json)"), ""]
     for r in order[:show]:
         out.append("  %s  %s  %s" % (b(r["cve"]), r["score"] or "  -", r["title"][:92]))
         how = reach(r)
@@ -332,8 +397,11 @@ def text(res: dict, show: int, color: bool) -> str:
                              initial_indent=" " * 6, subsequent_indent=" " * 6)
     if len(order) > show:
         out.append(dim("  ... and %d more severe ones (--top %d)" % (len(order) - show, len(order))))
+    asleep = sum(1 for r in res["cves"] if r["where"] == DORMANT and severe(r))
+    if asleep:
+        out += ["", "%s more severe ones are in code that is not in use. A new device, a mount or a local program can load it." % n(asleep)]
     unrated = sum(1 for r in run if r["score"] is None)
-    out += ["", dim("Scores and reach are kernel.org's own ratings; %s of the running ones have none yet." % n(unrated)),
+    out += ["", dim("%s of the running ones have no rating yet." % n(unrated)),
             dim("Live patches (Livepatch, kpatch) are not detected."), ""]
     return "\n".join(out)
 
@@ -370,8 +438,16 @@ def main(argv: list | None = None) -> int:
     p.add_argument("--feed", default=FEED, help="feed location, a URL or a directory")
     a = p.parse_args(argv)
     if a.facts:
-        with open(a.facts, encoding="utf-8") as f:
-            facts = json.load(f)
+        try:
+            with open(a.facts, encoding="utf-8") as f:
+                facts = json.load(f)
+            missing = {"system", "release", "version", "machine", "os", "signature", "package", "config", "loaded", "builtin",
+                       "on_disk", "drivers", "filesystems", "known_filesystems"} - set(facts)
+        except (OSError, ValueError) as e:
+            facts, missing = {}, {str(e)}
+        if missing:
+            print("patchlag: %s is not a complete --collect file: %s" % (a.facts, ", ".join(sorted(missing))), file=sys.stderr)
+            return 1
     else:
         facts = collect() if hasattr(os, "uname") else {"system": sys.platform}
     if a.collect:
@@ -385,7 +461,7 @@ def main(argv: list | None = None) -> int:
     except Unsupported as e:
         print("patchlag: " + str(e), file=sys.stderr)
         return 1
-    except (urllib.error.URLError, OSError, ValueError) as e:
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
         print("patchlag: could not read the feed at %s: %s" % (a.feed, e), file=sys.stderr)
         return 1
     if a.json:
@@ -394,10 +470,6 @@ def main(argv: list | None = None) -> int:
         print(prometheus(res), end="")
     else:
         print(text(res, a.top, sys.stdout.isatty() and "NO_COLOR" not in os.environ))
-        if not facts["config"]:
-            print("The kernel's build options are not readable here, so more code was assumed to be running.\n")
-        if facts.get("container"):
-            print("This is a container: the kernel belongs to the host, so run this there for an exact answer.\n")
     run = [r for r in res["cves"] if r["where"] == RUNNING]
     hit = {"exploited": any(r["exploited"] for r in run), "severe": any(map(severe, run)),
            "fixable": any(severe(r) and r["fixed_in"] for r in run)}

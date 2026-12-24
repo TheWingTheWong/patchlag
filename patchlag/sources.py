@@ -93,25 +93,3 @@ def kernel_cves(root: Path, since: Date) -> dict[str, Date]:
         if d and d >= since and CVE_RE.match(rec["id"]):
             out[rec["id"]] = d
     return out
-
-
-def kernel_ranges(root: Path, cves: set[str]) -> dict[str, list[tuple]]:
-    """CVE -> [(introduced, fixed or None)] upstream version ranges, from the kernel CNA records."""
-    out = {}
-    for rec in iter_osv(root / "Linux.zip", ("CVE-",), cves):
-        rows = []
-        for a in rec.get("affected", []):
-            for g in a.get("ranges", []):
-                if g["type"] != "ECOSYSTEM":
-                    continue
-                lo = None
-                for e in g["events"]:
-                    if "introduced" in e:
-                        lo = parse_version(e["introduced"])
-                    elif "fixed" in e and lo is not None:
-                        rows.append((lo, parse_version(e["fixed"])))
-                        lo = None
-                if lo is not None:
-                    rows.append((lo, None))
-        out[rec["id"]] = rows
-    return out

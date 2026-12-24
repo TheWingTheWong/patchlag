@@ -45,6 +45,8 @@ jobs:
       - run: sudo apt-get update -q && sudo apt-get install -qy qemu-system-x86 cloud-image-utils
       - run: sh tests/vm/boot.sh "${{ matrix.url }}" "$PWD/tests/vm/check.sh" "$PWD/out/check.py" "$PWD/out/feed" 2>&1 | tee result.txt
       - run: grep -q "${{ matrix.expect }}" result.txt
+      - uses: actions/upload-artifact@v4
+        with: {name: "facts-${{ matrix.name }}", path: result.txt}
   built:
     needs: feed
     runs-on: ubuntu-latest

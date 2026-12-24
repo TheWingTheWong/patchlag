@@ -22,6 +22,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: python -m unittest discover -s tests -t .
       - name: rebuild from live data
         run: python -m patchlag build > build-report.txt && tail -n 60 build-report.txt
       - name: refuse to publish an implausible result

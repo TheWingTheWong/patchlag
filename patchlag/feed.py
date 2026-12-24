@@ -23,12 +23,14 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 from . import cna, kbuild, sources, ubuntu_cve
+from .check import debian_key
 from .distros import RELEASE_BY_KEY, debian
 from .model import Date, Observation
 
 SITE = "https://thewingthewong.github.io/patchlag/"
 OPEN = {"needed", "needs-triage", "deferred", "ignored", "in-progress", "pending"}
 VERSION = re.compile(r"[\d.]+-[\d.]*\d(?:~[\d.]*\d)?")
+GONE = re.compile(r"end of life|end of kernel support|end of support|(?:superseded|replaced) by (linux[\w.+-]*\w)")
 SEVERE = 7.0
 RSS_ITEMS = 100
 
@@ -46,10 +48,13 @@ def ubuntu_kernels(root: Path, wanted: set[str]) -> dict[tuple[str, str], dict[s
     for cve, version, pkg, state, note in ubuntu_cve.kernel_entries(root, OPEN | {"released"}):
         if cve not in wanted:
             continue
+        words = note
         if note:
             note = m[0] if (m := VERSION.match(note)) else ""  # the notes are typed by hand
         if state == "released":
             out[(version, pkg)][cve] = sys.intern(note) if note else "!needed"
+        elif state == "ignored" and (m := GONE.search(words)):
+            out[(version, pkg)][cve] = "!end-of-life"
         else:
             built = f" {note}" if state == "pending" and note else ""
             out[(version, pkg)][cve] = sys.intern(f"!{state}{built}")
@@ -63,7 +68,23 @@ def debian_kernels(root: Path, wanted: set[str]) -> dict[tuple[str, str], dict[s
         if pkg == "linux" or re.fullmatch(r"linux-\d+\.\d+", pkg):
             fixed = st["status"] == "fixed" and st["fixed_version"]
             out[(rel.split(":")[1], pkg)][cve] = fixed or f"!{st['state'] or 'open'}"
-    return out
+    # A newer series offered to an older release (bookworm's linux-6.12) is built from the newer release's
+    # `linux`. The tracker lists only its fixed CVEs, so what is open comes from that release.
+    for (version, pkg), status in out.items():
+        if pkg != "linux":
+            parent = next((s for (_, p), s in out.items() if p == "linux" and series(s) == pkg[6:]), None)
+            for cve, st in (parent or {}).items():
+                # 6.12.123-1~ sorts just before 6.12.123-1~deb12u1, the rebuild that has the fix.
+                status.setdefault(cve, st if st.startswith("!") else st + "~")
+            if not parent:
+                status.clear()  # better no list than one that calls open bugs fixed
+    return {k: v for k, v in out.items() if v}
+
+
+def series(status: dict[str, str]) -> str:
+    """'6.8': the upstream series of a kernel package, from the newest version in its fix list."""
+    newest = max((s for s in status.values() if not s.startswith("!")), key=debian_key, default="")
+    return ".".join(newest.split(".")[:2])
 
 
 def first_fixes(obs: list[Observation]) -> dict[str, list[list[str]]]:
@@ -89,7 +110,6 @@ def kernel_table(root: Path, records: dict[str, dict], published: dict[str, Date
                  fixes: dict) -> dict:
     """The part every machine needs: one entry per CVE, code locations as indexes into `places`."""
     objs, dirs, spans = code_map(root)
-    ranges = sources.kernel_ranges(root, set(records))
     index: dict = {}
     cves = {}
     for cve, r in sorted(records.items()):
@@ -113,8 +133,8 @@ def kernel_table(root: Path, records: dict[str, dict], published: dict[str, Date
             e["w"] = sorted(index.setdefault(p, len(index)) for p in where)
             if header:
                 e["h"] = 1  # the fix also touched a shared header, so "not here" is not certain
-        if ranges.get(cve):
-            e["r"] = [[".".join(map(str, lo)), ".".join(map(str, hi)) if hi else ""] for lo, hi in ranges[cve]]
+        if r["ranges"]:
+            e["r"] = [[".".join(map(str, lo)), ".".join(map(str, hi)) if hi else ""] for lo, hi in r["ranges"]]
         if cve in kev:
             e["k"] = kev[cve]["added"].isoformat()
         if cve in fixes:
@@ -130,7 +150,7 @@ def behind(release: str, status: dict[str, str], table: dict, fixes: dict, as_of
     for cve, st in status.items():
         elsewhere = [f for f in fixes.get(cve, []) if f[0] != release]
         e = table["cves"].get(cve)
-        if not st.startswith("!") or not elsewhere or not e or st.startswith("!ignored"):
+        if not st.startswith("!") or not elsewhere or not e or st.startswith(("!ignored", "!end-of-life")):
             continue
         first = max(elsewhere[0][1], e.get("p", ""))  # the clock starts when the bug is public
         rows.append({"cve": cve, "title": e["t"], "score": e.get("s"), "vector": e.get("v", ""),
@@ -187,11 +207,13 @@ def write(root: Path, out: Path, obs: list[Observation], published: dict[str, Da
     head = {"as_of": as_of.isoformat(), "source": SITE}
     labels = {k: r.label for k, r in RELEASE_BY_KEY.items()}
     _dump(v1 / "kernel.json", {**head, "labels": labels, **table})
-    index: dict = defaultdict(list)
+    index: dict = defaultdict(dict)
+    sizes = {}
     for (distro, version, pkg), status in sorted(systems.items()):
         _dump(v1 / f"{distro}-{version}" / f"{pkg}.json",
               {**head, "release": f"{distro}:{version}", "package": pkg, "cves": dict(sorted(status.items()))})
-        index[f"{distro}-{version}"].append(pkg)
+        index[f"{distro}-{version}"][pkg] = series(status)
+        sizes[f"{distro}-{version}/{pkg}"] = [len(status), sum(s.startswith("!") for s in status.values())]
     summary = {}
     for (distro, version, pkg), status in sorted(systems.items()):
         rel = f"{distro}:{version}"
@@ -208,4 +230,4 @@ def write(root: Path, out: Path, obs: list[Observation], published: dict[str, Da
     _dump(v1 / "index.json", {**head, "systems": index, "behind": sorted(summary)})
     size = sum(f.stat().st_size for f in v1.rglob("*") if f.is_file())
     log(f"feed: {len(table['cves'])} CVEs, {len(systems)} kernel packages, {size / 1e6:.0f} MB")
-    return summary
+    return {"behind": summary, "feed_sizes": sizes}

@@ -109,7 +109,7 @@ def cmd_build(args) -> None:
     write_csv(obs, OBS)
     s = report.summarize(obs, as_of)
     s["diagnostics"] = diag
-    s["behind"] = write_feed(root, REPO / "site", obs, as_of)
+    s.update(write_feed(root, REPO / "site", obs, as_of))
     write_outputs(s)
     print_report(s)
 
@@ -157,7 +157,7 @@ def cmd_report(args) -> None:
     if args.write:
         old = json.loads(SUMMARY.read_text()) if SUMMARY.exists() else {}
         s["diagnostics"] = old.get("diagnostics", {})
-        s["behind"] = old.get("behind", {})
+        s.update({k: old.get(k, {}) for k in ("behind", "feed_sizes")})
         write_outputs(s)
     print_report(s)
 

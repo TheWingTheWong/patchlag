@@ -37,13 +37,16 @@ KERNEL = {"as_of": "2026-12-24", "labels": {"fedora:44": "Fedora 44"}, "places":
 STATUS = {"cves": {"CVE-1": "!needed", "CVE-2": "!pending 6.8.0-170.170", "CVE-3": "6.8.0-163.163", "CVE-4": "6.8.0-155.155",
                    "CVE-5": "!needed", "CVE-6": "!needed", "CVE-7": "6.8.0-160.160", "CVE-8": "!pending 6.8.0-150.150",
                    "CVE-999": "!needed"}}
-INDEX = {"as_of": "2026-12-24", "systems": {"ubuntu-24.04": ["linux", "linux-aws", "linux-hwe-7.0"],
-                                            "debian-12": ["linux", "linux-6.12"], "debian-13": ["linux"]}}
+INDEX = {"as_of": "2026-12-24", "systems": {"ubuntu-22.04": {"linux": "5.15", "linux-hwe-6.8": "6.8"},
+                                            "ubuntu-24.04": {"linux": "6.8", "linux-aws": "6.8", "linux-hwe-7.0": "7.0", "linux-aws-7.0": "7.0"},
+                                            "debian-12": {"linux": "6.1", "linux-6.12": "6.12"}, "debian-13": {"linux": "6.12"}}}
 
 
 def facts(**kw):
     f = copy.deepcopy(FACTS)
     osr = kw.pop("os", None)
+    if kw.get("signature") == "":
+        kw.setdefault("version", "#1 SMP")
     f.update(kw)
     if osr:
         f["os"] = dict(zip(("ID", "VERSION_ID", "PRETTY_NAME"), osr), ID_LIKE="")
@@ -73,6 +76,35 @@ class TestIdentify(unittest.TestCase):
         with self.assertRaises(C.Unsupported):
             C.identify(facts(signature="Ubuntu 6.8.0-1.1-custom 6.8.12", package="linux-custom"), INDEX)
 
+    def test_the_series_decides_which_list_is_used(self):
+        def pick(sig, os="24.04", package=""):
+            t = C.identify(facts(signature=sig, package=package, os=("ubuntu", os, "Ubuntu")), INDEX)
+            return t["system"], t["package"]
+        # A newer kernel is never compared with the older list, which would call everything fixed.
+        self.assertEqual(pick("Ubuntu 7.0.0-41.41~24.04.1-generic 7.0.9"), ("ubuntu-24.04", "linux-hwe-7.0"))
+        self.assertEqual(pick("Ubuntu 7.0.0-1010.10~24.04.1-aws 7.0.9"), ("ubuntu-24.04", "linux-aws-7.0"))
+        # Containers: the kernel is the host's, whatever release is inside.
+        self.assertEqual(pick("Ubuntu 6.8.0-155.155-generic 6.8.12", os="22.04"), ("ubuntu-24.04", "linux"))
+        self.assertEqual(pick("Ubuntu 6.8.0-60.63~22.04.1-generic 6.8.12"), ("ubuntu-22.04", "linux-hwe-6.8"))
+        self.assertEqual(pick("Ubuntu 5.15.0-208.218-generic 5.15.190"), ("ubuntu-22.04", "linux"))
+        for sig, package in (("Ubuntu 6.17.0-9.9~24.04.1-generic 6.17.2", ""), ("Ubuntu 6.17.0-9.9~24.04.1-generic 6.17.2", "linux-hwe-6.17"),
+                             ("Ubuntu 7.0.0-41.41~24.04.1-generic 7.0.9", "linux"), ("Ubuntu 5.4.0-200.220~20.04.1-generic 5.4.280", "")):
+            with self.assertRaises(C.Unsupported, msg=(sig, package)):
+                pick(sig, package=package)
+
+    def test_debian_hosts_and_relatives(self):
+        def pick(version, release, os=("debian", "12", "Debian 12")):
+            t = C.identify(facts(signature="", package="", os=os, version="#1 SMP " + version + " (2026-12-15)", release=release), INDEX)
+            return t["kind"], t["system"], t["package"], t["version"], t.get("estimate", False)
+        self.assertEqual(pick("Debian 6.12.122-1", "6.12.122+deb13-amd64"), ("list", "debian-13", "linux", "6.12.122-1", False))
+        self.assertEqual(pick("Debian 6.12.122-1~deb12u1", "6.12.122+deb12-amd64"),
+                         ("list", "debian-12", "linux-6.12", "6.12.122-1~deb12u1", False))
+        self.assertEqual(pick("Debian 6.1.195-1", "6.1.0-59-amd64", ("devuan", "5", "Devuan 5")),
+                         ("list", "debian-12", "linux", "6.1.195-1", False))
+        self.assertEqual(pick("Debian 7.3.11-1", "7.3.11+deb14-amd64"), ("upstream", "", "", "7.3.11", False))
+        # Raspberry Pi: epoch 1 sorts above every Debian version, so the list would call everything fixed.
+        self.assertEqual(pick("Debian 1:6.6.51-1+rpt3", "6.6.51+rpt-rpi-v8"), ("upstream", "", "", "6.6.51", True))
+
     def test_debian(self):
         deb = facts(signature="", package="", os=("debian", "13", "Debian 13"), release="6.12.122+deb13-amd64",
                     version="#1 SMP PREEMPT_DYNAMIC Debian 6.12.122-1 (2026-12-15)")
@@ -88,16 +120,42 @@ class TestIdentify(unittest.TestCase):
 
     def test_backporting_distros_are_refused(self):
         for ident, rel in (("almalinux", "5.14.0-611.5.1.el9_7.x86_64"), ("amzn", "6.1.150-174.273.amzn2023.x86_64"),
-                           ("sles", "6.4.0-150600.23.25-default")):
+                           ("sles", "6.4.0-150600.23.25-default"),
+                           ("debian", "6.8.12-15-pve"), ("ubuntu", "5.15.148-tegra"), ("alpine", "6.4.0-150600.23.25-default"),
+                           ("openEuler", "6.6.0-98.0.0.103.oe2403.x86_64"), ("ol", "5.15.0-300.163.18.el9uek.x86_64")):
             with self.assertRaises(C.Unsupported):
                 C.identify(facts(signature="", os=(ident, "9", ident), release=rel), INDEX)
         with self.assertRaises(C.Unsupported):
             C.identify({"system": "Darwin"}, INDEX)
 
+    def test_unknown_kernels_are_marked_as_estimates(self):
+        for rel, est in (("6.6.87.2-microsoft-standard-WSL2", False), ("7.3.8-arch1-1", False), ("6.12.122", False),
+                         ("6.12.122-0-lts", False), ("6.10.14-linuxkit", True), ("7.2.1-mybuild", True)):
+            t = C.identify(facts(signature="", version="#1 SMP", os=("x", "1", "X"), release=rel), INDEX)
+            self.assertEqual(t["estimate"], est, rel)
+
+    def test_release_candidates_come_before_the_release(self):
+        self.assertLess(C.upstream_key("7.1.0-rc3"), C.upstream_key("7.1"))
+        t = C.identify(facts(signature="", version="#1 SMP", os=("fedora", "46", "Rawhide"), release="7.1.0-0.rc3.20.fc46.x86_64"), INDEX)
+        self.assertEqual(C.upstream_key(t["version"]), (7, 1, -1))
+
 
 class TestAssess(unittest.TestCase):
     def test_where_code_is(self):
         self.assertEqual(C.judge_places(PLACES, FACTS), WANT)
+
+    def test_file_systems_served_under_another_name(self):
+        f = facts(filesystems=["ext3", "fuseblk"], known_filesystems=["ext4", "fuse", "btrfs"], builtin=["ext4", "fuse", "btrfs"])
+        self.assertEqual(C.judge_places([["ext4", []], ["fuse", []], ["btrfs", []]], f), [C.RUNNING, C.RUNNING, C.DORMANT])
+
+    def test_notes(self):
+        note = lambda f, t, d, rows=(): " ".join(C.notes(f, t, d, list(rows)))
+        today = C.datetime.date.today().isoformat()
+        self.assertEqual(note(FACTS, {}, today), "")
+        self.assertIn("vendor or custom", note(FACTS, {"estimate": True}, today))
+        self.assertIn("container", note(facts(container=True), {}, today))
+        self.assertIn("days old", note(FACTS, {}, "2026-01-01"))
+        self.assertIn("no longer gets fixes", note(FACTS, {}, today, [{"state": "end-of-life"}] * 3 + [{"state": "needed"}]))
 
     def test_always_built_code_is_running(self):
         self.assertEqual(C.judge_places([["filemap", []]], FACTS), [C.RUNNING])  # mm/filemap.c has no option
@@ -151,6 +209,10 @@ class TestAssess(unittest.TestCase):
             self.assertEqual(run("--fail-on", "exploited")[0], 2)
             self.assertIn('patchlag_kernel_cves{set="running_severe"} 2', run("--prometheus")[1])
             self.assertEqual(json.loads(run("--json")[1])["counts"]["open"], 6)
+            self.assertIn("2 more severe ones are in code that is not in use", run()[1])
+            (d / "facts.json").write_text('{"system": "Linux"}')
+            self.assertEqual(run()[0], 1)
+            (d / "facts.json").write_text(json.dumps(FACTS))
             (d / "index.json").unlink()
             self.assertEqual(run()[0], 1)
 
