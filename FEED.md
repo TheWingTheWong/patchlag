@@ -9,11 +9,11 @@ Within `v1`, fields may be added but not renamed or removed.
 
 | File | What it holds |
 |---|---|
-| `index.json` | `as_of`, and the kernel packages available per system |
+| `index.json` | `as_of`, and per system its kernel packages with their upstream series: `{"linux": "6.8"}` |
 | `behind/ubuntu-24.04.json` | kernel CVEs open in that release and already fixed by another one, worst first |
 | `behind/ubuntu-24.04.xml` | RSS of the severe ones, newest first (at most 100) |
 | `ubuntu-24.04/linux-aws.json` | every kernel CVE's state in one kernel package |
-| `kernel.json` | every kernel CVE: title, score, where the code lives, who fixed it first (4 MB, 1 MB compressed) |
+| `kernel.json` | every kernel CVE: title, score, where the code lives, who fixed it first (9 MB, 1.3 MB compressed) |
 
 ## `behind/<system>.json`
 
@@ -36,7 +36,9 @@ Within `v1`, fields may be added but not renamed or removed.
 
 `cves` maps each CVE to a string. `"6.8.0-155.155"` is the version it is fixed in. A leading `!` means open:
 `"!needed"`, or `"!pending 6.8.0-164.164"` when a fix is built but not recorded as released. CVEs that do not affect the
-package are not listed. A machine is exposed if its version is lower than the fixed one, by dpkg's ordering.
+package are not listed. `!end-of-life` means that kernel package gets no more fixes. A machine is exposed if its version is
+lower than the fixed one, by dpkg's ordering. Compare only within the same series (see `index.json`): a 6.17 kernel is
+higher than every version in a 6.8 list and would look fully fixed.
 
 ## `kernel.json`
 

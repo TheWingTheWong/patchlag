@@ -24,7 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from patchlag import fedora, sources, upstream_kernel  # noqa: E402
+from patchlag import cna, fedora, upstream_kernel  # noqa: E402
 from patchlag.build import read_csv  # noqa: E402
 from patchlag.distros import RELEASE_BY_KEY  # noqa: E402
 from patchlag.fetch import USER_AGENT, raw_dir, retry  # noqa: E402
@@ -99,7 +99,7 @@ def main() -> None:
     args = ap.parse_args()
     obs = read_csv(REPO / "data" / "observations.csv")
     as_of = Date.fromisoformat(json.loads((REPO / "data" / "summary.json").read_text())["as_of"])
-    ranges = sources.kernel_ranges(raw_dir(), {o.cve for o in obs if o.cohort == "kernel"})
+    ranges = {c: r["ranges"] for c, r in cna.records(raw_dir()).items()}
     good, n, rows = check_commits(obs, ranges, as_of, args.n, random.Random(args.seed))
     table, diffs = check_debian(obs, ranges)
     same = sum(d == 0 for d in diffs)

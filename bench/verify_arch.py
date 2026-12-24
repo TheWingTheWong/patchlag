@@ -27,7 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from patchlag import sources, upstream_kernel  # noqa: E402
+from patchlag import cna, upstream_kernel  # noqa: E402
 from patchlag.build import read_csv  # noqa: E402
 from patchlag.distros import arch  # noqa: E402
 from patchlag.fetch import USER_AGENT, raw_dir, retry  # noqa: E402
@@ -70,7 +70,7 @@ def main() -> None:
     as_of = Date.fromisoformat(json.loads((REPO / "data" / "summary.json").read_text())["as_of"])
     obs = [o for o in read_csv(REPO / "data" / "observations.csv") if o.release == "arch:rolling" and o.status == "fixed"]
     pick = random.Random(a.seed).sample(obs, min(a.n, len(obs)))
-    ranges = sources.kernel_ranges(raw_dir(), {o.cve for o in pick})
+    ranges = {c: r["ranges"] for c, r in cna.records(raw_dir()).items()}
     tl = upstream_kernel.timeline(arch.kernels(network=False), arch.RELEASES[0].released, as_of)
     zf = zipfile.ZipFile(raw_dir() / "Linux.zip")
     todo = []

@@ -4,14 +4,14 @@ judged against Ubuntu's own fix list (linux), data from 2026-12-24
 
   3,122  known kernel CVEs are open in this version
   1,403  are in code this machine does not have
-    670  are in drivers or modules that are not in use right now
-  1,049  are in code that is running
-    193  of those are severe (rated 7 or higher, or known to be exploited)
+    664  are in drivers or modules that are not in use right now
+  1,055  are in code that is running
+    200  of those are severe (rated 7 or higher, or known to be exploited)
 
-Update and reboot fixes 339 of the running ones, 62 severe (needs kernel 6.8.0-163.163).
-No fix here yet for 710, 131 severe. Another distribution has already fixed 710 of them.
+Update and reboot fixes 346 of the running ones, 66 severe (needs kernel 6.8.0-163.163).
+No fix here yet for 709, 134 severe. Another distribution has already fixed 709 of them.
 
-Look at these first  (network-reachable first; full list: --json)
+Look at these first  (score and reach as rated by kernel.org; full list: --json)
 
   CVE-2026-139120  9.8  blk-mq: set up a queue under tag_list_lock
       over the network, no login; in blk_mq; no fix here yet (needed), already fixed by Arch
@@ -24,8 +24,10 @@ Look at these first  (network-reachable first; full list: --json)
   CVE-2026-143522  9.8  net: prevent receive header offset overflow during decapsulation
       over the network, no login; in dev, ip_input; no fix here yet (needed), already fixed by
       Debian 12, Debian 13, Fedora 45, Fedora 44, Arch Linux (first on 2026-12-07)
-  ... and 189 more severe ones (--top 193)
+  ... and 196 more severe ones (--top 200)
 
-Scores and reach are kernel.org's own ratings; 856 of the running ones have none yet.
+177 more severe ones are in code that is not in use. A new device, a mount or a local program can load it.
+
+855 of the running ones have no rating yet.
 Live patches (Livepatch, kpatch) are not detected.
 

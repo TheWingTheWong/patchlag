@@ -11,16 +11,52 @@ machine runs the affected code, and who has already shipped the fix.
 curl -sSfL https://thewingthewong.github.io/patchlag/check.py | python3 -
 ```
 
-SAMPLE
+On a stock Ubuntu 24.04 cloud image that has not been updated:
 
-It takes a few seconds and needs no root. It downloads two public files and compares them with your kernel
-locally; nothing about your machine is sent anywhere. It is one Python file without dependencies, so you can
+```
+Ubuntu 24.04.5 LTS, kernel 6.8.0-155-generic
+judged against Ubuntu's own fix list (linux), data from 2026-12-24
+
+  3,122  known kernel CVEs are open in this version
+  1,403  are in code this machine does not have
+    664  are in drivers or modules that are not in use right now
+  1,055  are in code that is running
+    200  of those are severe (rated 7 or higher, or known to be exploited)
+
+Update and reboot fixes 346 of the running ones, 66 severe (needs kernel 6.8.0-163.163).
+No fix here yet for 709, 134 severe. Another distribution has already fixed 709 of them.
+
+Look at these first  (score and reach as rated by kernel.org; full list: --json)
+
+  CVE-2026-139120  9.8  blk-mq: set up a queue under tag_list_lock
+      over the network, no login; in blk_mq; no fix here yet (needed), already fixed by Arch
+      Linux, Fedora 44, Fedora 45 (first on 2026-11-25)
+  CVE-2026-139121  9.8  blk-mq: exit the hctxs of a queue under tag_list_lock
+      over the network, no login; in blk_mq; update to 6.8.0-163.163
+  CVE-2026-143152  9.8  tcp: do not coalesce segments after FIN
+      over the network, no login; in tcp_input, tcp_ipv4; no fix here yet (needed), already
+      fixed by Arch Linux, Fedora 44, Fedora 45, Debian 12, Debian 13 (first on 2026-12-06)
+  CVE-2026-143522  9.8  net: prevent receive header offset overflow during decapsulation
+      over the network, no login; in dev, ip_input; no fix here yet (needed), already fixed by
+      Debian 12, Debian 13, Fedora 45, Fedora 44, Arch Linux (first on 2026-12-07)
+  ... and 196 more severe ones (--top 200)
+
+177 more severe ones are in code that is not in use. A new device, a mount or a local program can load it.
+
+855 of the running ones have no rating yet.
+Live patches (Livepatch, kpatch) are not detected.
+```
+
+It takes a few seconds and needs no root. It downloads the public lists for your kernel package and compares them with
+your machine locally. Your modules, build options and results stay on the machine; a web server log would show which
+list you asked for, such as `ubuntu-24.04/linux-aws.json`. It is one Python file without dependencies, so you can
 [read it first](patchlag/check.py).
 
 | | |
 |---|---|
 | **Works on** | Ubuntu 22.04, 24.04, 26.04 (AWS, Azure, Google Cloud, HWE and other kernels too), Debian 12 and 13, Fedora, Arch, and others that ship upstream kernels |
-| **Not yet** | RHEL and its rebuilds, Amazon Linux, SUSE. It says so and stops, because guessing from their version numbers gives wrong answers. [You can add one](CONTRIBUTING.md) |
+| **Rough estimate** | custom and vendor kernels, Raspberry Pi OS: judged by upstream version alone, and it says so |
+| **Not yet** | RHEL and its rebuilds, Amazon Linux, SUSE, Proxmox. It says so and stops, because guessing from their version numbers gives wrong answers. [You can add one](CONTRIBUTING.md) |
 | **In scripts** | `--json`, `--fail-on exploited\|fixable\|severe` (exit code 2), `--prometheus` for node_exporter |
 | **No internet on the server** | `python3 check.py --collect > facts.json` there, `python3 check.py --facts facts.json` elsewhere |
 
@@ -34,7 +70,11 @@ locally; nothing about your machine is sent anywhere. It is one Python file with
 3. **Whether you have that code.** It looks up those options in your kernel's config, and the modules in your loaded and
    installed lists. A built-in driver that no device uses, or a file system nothing has mounted, counts as not in use.
 
-BUILT
+How well does step 2 work? A distribution's debug packages list the source files that are really inside its kernel. Of
+the 4,816 source files named in kernel CVEs that are in Debian 13's kernel, patchlag finds all 4,816, and on Ubuntu 24.04
+all 5,508. It errs the other way more often: 848 and 1,023 files count as
+present although they are not. The [test](bench/verify_built.py) reruns whenever this code changes, and the check itself
+runs inside eight real cloud images.
 
 It can miss things. A module that is not loaded now may load later, when someone plugs in a device or, for some protocols,
 when a local program asks for it. "Running" means the code is in memory, not that an attacker can reach it. Severity
@@ -50,7 +90,7 @@ Take the 5,655 kernel CVEs published since Debian 13 came out that both Debian 1
 - **Ubuntu is catching up.** For CVEs published in the last quarter of 2025 its median was 121 days. For this quarter's it
   is 22, against 7 on Debian 13.
 - **Fedora and Arch take about a day,** because they ship upstream kernels as they come out. Newer code also brings its own
-  bugs: since Fedora 44 came out, 2,144 kernel CVEs hit its kernels but not Debian 13's, against 787 the other way round.
+  bugs: since Fedora 44 came out, 2,152 kernel CVEs hit its kernels but not Debian 13's, against 584 the other way round.
 
 ![Kaplan-Meier curves: share of CVEs fixed vs days since disclosure, per release](assets/curves.png)
 

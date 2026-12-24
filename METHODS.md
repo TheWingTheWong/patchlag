@@ -10,6 +10,9 @@ cannot show.
 > three weeks after Debian. Debian's median and the ranking were not affected. patchlag now checks every `pending` kernel
 > fix against the packages Launchpad has actually published.
 
+> Earlier on 24 December this page also said 787 kernel CVEs had hit Debian 13 but not Fedora 44. It is 584: the data
+> export patchlag used until then left out part of kernel.org's version ranges. It now reads kernel.org's records directly.
+
 ## What the numbers say
 
 - **Kernel: Debian ships in days, Ubuntu in weeks to months.** The matched comparison takes CVEs published after both
@@ -23,7 +26,7 @@ cannot show.
 - **Fedora ships kernel fixes within days, because it ships upstream kernels.** Fedora moves each release to the newest
   upstream stable kernel, so a fix arrives with the next update: 35 fix days for Fedora 44 so far, and no
   exposed CVE took longer than two weeks. The cost is on the other side of the ledger. Its users also run the newest
-  code, and 2,144 kernel CVEs published since April hit Fedora 44's kernels in that time but not Debian 13's, against 787
+  code, and 2,152 kernel CVEs published since April hit Fedora 44's kernels in that time but not Debian 13's, against 584
   the other way round. Fast fixes and few bugs are different things, and a CVE count says nothing about severity.
 - **Ubuntu does not ship much less often; each update carries older fixes.** In the last year, the main kernel package got a
   CVE fix on 24 distinct days for Debian 13 and 22 for Ubuntu 24.04. This fits how the two kernels are built. Debian 13
@@ -66,11 +69,11 @@ patchlag: data as of 2026-12-24  (111 exploited CVEs outside browsers, 36 in bro
                                        median follow-up 131 d
   kernel debian:12 vs ubuntu:22.04   n= 7827   Debian 12       21 (18-22)  67%   Ubuntu 22.04    70 (68-73)  15%   log-rank p<1e-300
                                        median follow-up 131 d
-  kernel fedora:44 vs debian:13      n= 2775   Fedora 44        1 (0-1) 100%   Debian 13        9 (6-9)  90%   log-rank p<1e-300
+  kernel fedora:44 vs debian:13      n= 2777   Fedora 44        1 (0-1) 100%   Debian 13        9 (6-9)  90%   log-rank p<1e-300
                                        median follow-up 34 d
-  kernel fedora:44 vs ubuntu:26.04   n= 3176   Fedora 44        1 (1-1) 100%   Ubuntu 26.04    41 (41-47)   8%   log-rank p<1e-300
+  kernel fedora:44 vs ubuntu:26.04   n= 3178   Fedora 44        1 (1-1) 100%   Ubuntu 26.04    41 (41-47)   8%   log-rank p<1e-300
                                        median follow-up 57 d
-  kernel fedora:44 vs ubuntu:24.04   n= 2503   Fedora 44        1 (1-1) 100%   Ubuntu 24.04    56 (56-56)   7%   log-rank p<1e-300
+  kernel fedora:44 vs ubuntu:24.04   n= 2505   Fedora 44        1 (1-1) 100%   Ubuntu 24.04    56 (56-56)   7%   log-rank p<1e-300
                                        median follow-up 52 d
   kev debian:12 vs ubuntu:24.04      n=   32   Debian 12       10 (6-13)  84%   Ubuntu 24.04    22 (12-92)  53%   log-rank p=0.02
                                        median follow-up 512 d
@@ -84,8 +87,8 @@ patchlag: data as of 2026-12-24  (111 exploited CVEs outside browsers, 36 in bro
   kernel debian:12 vs ubuntu:24.04       n= 7261  median +20 d   second later 6173, same day 1, first later 1087
   kernel debian:13 vs ubuntu:24.04       n= 4347  median +38 d   second later 4321, same day 3, first later 23
   kernel ubuntu:24.04 vs ubuntu:22.04    n= 6739  median +0 d   second later 1788, same day 1597, first later 3354
-  kernel fedora:44 vs debian:13          n= 2251  median +4 d   second later 1596, same day 248, first later 407
-  kernel fedora:44 vs ubuntu:26.04       n= 1910  median +36 d   second later 1909, same day 0, first later 1
+  kernel fedora:44 vs debian:13          n= 2253  median +4 d   second later 1597, same day 248, first later 408
+  kernel fedora:44 vs ubuntu:26.04       n= 1912  median +36 d   second later 1911, same day 0, first later 1
   kev debian:12 vs ubuntu:24.04          n=   30  median +12 d   second later 22, same day 3, first later 5
   kev debian:12 vs rhel:9                n=   31  median +5 d   second later 19, same day 5, first later 7
   kev ubuntu:24.04 vs rhel:9             n=   25  median -12 d   second later 6, same day 4, first later 15
@@ -99,9 +102,9 @@ patchlag: data as of 2026-12-24  (111 exploited CVEs outside browsers, 36 in bro
 | Ubuntu 22.04 | 9780 | 69 (69-70) | 0% | 13% | 66% | 2361 |
 | Ubuntu 24.04 | 12488 | 70 (69-71) | 0% | 14% | 66% | 1508 |
 | Ubuntu 26.04 | 9011 | 41 (40-41) | 7% | 29% | 100% | 2098 |
-| Fedora 44 | 3632 | 1 (1-1) | 100% | 100% | 100% | 1 |
-| Fedora 45 | 1872 | 0 (0-0) | 100% | 100% | 100% | 1 |
-| Arch Linux | 3899 | 1 (1-1) | 97% | 100% | 100% | 1 |
+| Fedora 44 | 3634 | 1 (1-1) | 100% | 100% | 100% | 1 |
+| Fedora 45 | 1873 | 0 (0-0) | 100% | 100% | 100% | 1 |
+| Arch Linux | 3904 | 1 (1-1) | 97% | 100% | 100% | 1 |
 
    Median days by the quarter the CVE was published in:
 
@@ -145,13 +148,13 @@ patchlag: data as of 2026-12-24  (111 exploited CVEs outside browsers, 36 in bro
   Ubuntu 26.04    13 days   median gap 16 d   longest 28 d
   Fedora 44       35 days   median gap 6 d   longest 16 d
   Fedora 45        7 days   median gap 8 d   longest 10 d
-  Arch Linux      46 days   median gap 7 d   longest 18 d
+  Arch Linux      47 days   median gap 7 d   longest 18 d
 
 6. Sensitivity: Debian fixes that reached stable only via a point release, dated +60 days. Kernel medians:
    Debian 12 28,  Debian 13 10,  Ubuntu 22.04 69,  Ubuntu 24.04 70,  Ubuntu 26.04 41,  Fedora 44 1,  Fedora 45 0,  Arch Linux 1
 
    How many kernel CVEs hit each at all, fixed early or not? Published since 2026-04-28:
-   Fedora 44 9927, Debian 13 8570; both 7783, only Fedora 44 2144, only Debian 13 787
+   Fedora 44 10138, Debian 13 8570; both 7986, only Fedora 44 2152, only Debian 13 584
 
 7. Exploited CVEs not yet fixed on the day CISA added them to KEV:
   Debian 12        20 of   57
@@ -236,7 +239,7 @@ kernel.org │   OSV.dev exports:   Ubuntu UBUNTU-CVE records (status per releas
   every exposure in that tail is already fixed.
 - **What is excluded.** CVEs published before a release existed are left out. So are fixes that shipped more than a
   day before the CVE was published (status `pre`): the kernel CNA assigns many CVEs to fixes that are months old, and
-  a release that already had the fix was never exposed. 35,046 observations fall in this group, mostly Arch,
+  a release that already had the fix was never exposed. 35,262 observations fall in this group, mostly Arch,
   Debian and Fedora kernel ones, because all three follow upstream stable closely. Counting them as day-0 fixes instead would make
   Debian 13's kernel median 0. They are reported, not plotted.
 
@@ -254,8 +257,8 @@ because not every second source is independent (`bench/verify_joins.md`, seed 7,
 | Fedora kernel fixes: is the fix commit in kernel.org's ChangeLog for a version Fedora had just moved to? (`bench/verify_fedora.py`) | partly: the ChangeLogs are independent of the CVE ranges, both come from kernel.org | 30/30 |
 | Arch kernel dates vs the Arch Linux Archive's daily copies of the package database (`bench/verify_arch.py`) | yes | 30/30 |
 | Arch kernel fixes: fix commit in the right kernel.org ChangeLog | partly, as for Fedora | 30/30 |
-| Fedora's method run on Debian 13 vs Debian's tracker: fixed or still open | yes | 6,439 of 6,441 agree |
-| Same, fix date where both say fixed | yes | 5,268 of 5,705 the same day, the rest later, none earlier |
+| Fedora's method run on Debian 13 vs Debian's tracker: fixed or still open | yes | 6,436 of 6,441 agree |
+| Same, fix date where both say fixed | yes | 5,267 of 5,702 the same day, the rest later, none earlier |
 
 Two kinds of date have no second source. Ubuntu archive dates come only from Launchpad, which is the archive's own
 publishing record. The 1,465 Debian fixes that reached stable through a point release are covered by the +60-day
@@ -265,7 +268,7 @@ sensitivity run instead.
 
 - **Stdlib only.** The whole pipeline is plain Python: zip readers, joins, Kaplan-Meier, log-rank and the SVG
   chart. The numbers can be audited without trusting a stats package.
-- **Committed data, reproducible offline.** `data/observations.csv` (92,024 rows) holds every observation with its
+- **Committed data, reproducible offline.** `data/observations.csv` (92,248 rows) holds every observation with its
   advisory, date source and fixed version, and `report` recomputes every table from it. Launchpad, snapshot and
   Bodhi lookups are cached in `data/*.json`, so a rebuild gives the same dates without hitting those
   services again.
