@@ -243,7 +243,7 @@ def assess(facts: dict, target: dict, kernel: dict, status: dict | None) -> dict
                      "published": e.get("p"), "exploited": e.get("k"), "fixed_in": fix, "state": state,
                      "fixed_elsewhere": [f for f in e.get("f", []) if f[0].replace(":", "-") != target["system"]]})
     rows.sort(key=lambda r: (r["exploited"] is None, -(r["score"] or 0), not remote(r), r["cve"]))
-    return {"as_of": kernel["as_of"], "kernel": facts["release"], "target": target, "counts": total, "cves": rows}
+    return {"as_of": kernel["as_of"], "labels": kernel.get("labels", {}), "kernel": facts["release"], "target": target, "counts": total, "cves": rows}
 
 
 def remote(r: dict) -> bool:
@@ -284,8 +284,8 @@ def text(res: dict, show: int, color: bool) -> str:
     if not c["open"]:
         return "\n".join(out + ["No known kernel CVE is open in this version.", ""])
     out += ["%7s  known kernel CVEs are open in this version" % n(c["open"]),
-            "%7s  are in code this kernel does not contain" % n(c[ABSENT]),
-            "%7s  are in modules or drivers that are not in use right now" % n(c[DORMANT]),
+            "%7s  are in code this machine does not have" % n(c[ABSENT]),
+            "%7s  are in drivers or modules that are not in use right now" % n(c[DORMANT]),
             b("%7s  are in code that is running" % n(c[RUNNING])),
             b("%7s  of those are severe (rated %.0f or higher, or known to be exploited)" % (n(len(bad)), SEVERE)), ""]
     known = [r for r in run if r["exploited"]]
@@ -294,7 +294,11 @@ def text(res: dict, show: int, color: bool) -> str:
     if fixable:
         k = sum(map(severe, fixable))
         newest = max((r["fixed_in"] for r in fixable), key=debian_key if t["kind"] == "list" else upstream_key)
-        out += [b("Update and reboot") + " fixes %s of the running ones, %s severe (needs kernel %s)." % (n(len(fixable)), n(k), newest)]
+        if t["kind"] == "list":
+            out += [b("Update and reboot") + " fixes %s of the running ones, %s severe (needs kernel %s)." % (n(len(fixable)), n(k), newest)]
+        else:
+            out += [b("A newer kernel") + " fixes %s of the running ones, %s severe (kernel.org has them all fixed in %s)."
+                    % (n(len(fixable)), n(k), newest)]
     if waiting:
         else_ = [r for r in waiting if r["fixed_elsewhere"]]
         out += [b("No fix here yet") + " for %s, %s severe. Another distribution has already fixed %s of them."
@@ -305,18 +309,18 @@ def text(res: dict, show: int, color: bool) -> str:
     for r in order[:show]:
         out.append("  %s  %s  %s" % (b(r["cve"]), r["score"] or "  -", r["title"][:92]))
         how = reach(r)
-        fix = "update to %s" % r["fixed_in"] if r["fixed_in"] else "no fix here yet (%s)" % r["state"]
+        fix = ("update to %s" if t["kind"] == "list" else "fixed in %s") % r["fixed_in"] if r["fixed_in"] else "no fix here yet (%s)" % r["state"]
         if not r["fixed_in"] and r["fixed_elsewhere"]:
             k, d = r["fixed_elsewhere"][0]
-            fix += ", %s fixed it on %s" % (k.replace(":", " ").title(), d)
+            fix += ", %s fixed it on %s" % (res["labels"].get(k, k.replace(":", " ")), d)
         mods = "in " + ", ".join(r["modules"][:2]) if r["modules"] else "in core kernel code"
         out += textwrap.wrap("; ".join(x for x in (("EXPLOITED" if r["exploited"] else ""), how, mods, fix) if x), 96,
                              initial_indent=" " * 6, subsequent_indent=" " * 6)
     if len(order) > show:
         out.append(dim("  ... and %d more severe ones (--top %d)" % (len(order) - show, len(order))))
     unrated = sum(1 for r in run if r["score"] is None)
-    out += ["", dim("%s running ones have no severity rating yet. Live patches (Livepatch, kpatch) are not detected."
-                    % n(unrated)), ""]
+    out += ["", dim("Scores and reach are kernel.org's own ratings; %s of the running ones have none yet." % n(unrated)),
+            dim("Live patches (Livepatch, kpatch) are not detected."), ""]
     return "\n".join(out)
 
 

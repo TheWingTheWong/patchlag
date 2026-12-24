@@ -23,8 +23,8 @@ from pathlib import Path
 from xml.sax.saxutils import escape
 
 from . import cna, kbuild, sources, ubuntu_cve
+from .distros import RELEASE_BY_KEY, debian
 from .model import Date, Observation
-from .sources import RELEASE_BY_KEY
 
 SITE = "https://thewingthewong.github.io/patchlag/"
 OPEN = {"needed", "needs-triage", "deferred", "ignored", "in-progress", "pending"}
@@ -56,10 +56,10 @@ def ubuntu_kernels(root: Path, wanted: set[str]) -> dict[tuple[str, str], dict[s
 
 def debian_kernels(root: Path, wanted: set[str]) -> dict[tuple[str, str], dict[str, str]]:
     out: dict[tuple[str, str], dict[str, str]] = defaultdict(dict)
-    for (cve, rel, pkg), st in sources.debian_tracker(root, wanted).items():
+    for (cve, rel, pkg), st in debian.tracker(root, wanted).items():
         if pkg == "linux" or re.fullmatch(r"linux-\d+\.\d+", pkg):
             fixed = st["status"] == "fixed" and st["fixed_version"]
-            out[(rel.split(":")[1], pkg)][cve] = fixed or f"!{st['nodsa'] or 'open'}"
+            out[(rel.split(":")[1], pkg)][cve] = fixed or f"!{st['state'] or 'open'}"
     return out
 
 
@@ -160,10 +160,20 @@ def write(root: Path, out: Path, obs: list[Observation], published: dict[str, Da
     systems = {("ubuntu", *k): v for k, v in ubuntu_kernels(root, set(records)).items()}
     systems.update({("debian", *k): v for k, v in debian_kernels(root, set(records)).items()})
 
+    # Ubuntu fixes that reached users while the tracker still says "pending" (see ubuntu_cve.shipped_pending).
+    for (distro, version, pkg), status in systems.items():
+        if (distro, pkg) == ("ubuntu", "linux"):
+            for o in obs:
+                if o.release == f"ubuntu:{version}" and o.package == "linux" and o.status != "open":
+                    state, _, built = status.get(o.cve, "").partition(" ")
+                    if state == "!pending" and built:
+                        status[o.cve] = built
+
     v1 = out / "feed" / "v1"
     shutil.rmtree(v1, ignore_errors=True)
     head = {"as_of": as_of.isoformat(), "source": SITE}
-    _dump(v1 / "kernel.json", {**head, **table})
+    labels = {k: r.label for k, r in RELEASE_BY_KEY.items()}
+    _dump(v1 / "kernel.json", {**head, "labels": labels, **table})
     index: dict = defaultdict(list)
     for (distro, version, pkg), status in sorted(systems.items()):
         _dump(v1 / f"{distro}-{version}" / f"{pkg}.json",

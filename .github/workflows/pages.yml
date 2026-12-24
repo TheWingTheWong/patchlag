@@ -1,38 +1,40 @@
 name: pages
-# Rebuild the dataset from the live sources every day and publish the site.
-# If a source is down, the site is published from the last committed data.
+# Rebuild everything from the live sources and publish the site and the feed: daily, and on every push to main.
+# If a source is down the run fails and nothing is published, so the last good version stays online with its own date.
 on:
   push:
     branches: [main]
   schedule:
     - cron: "17 6 * * *"
+    - cron: "17 12 * * *"  # second chance on days when a source was down in the morning
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: rebuild from live data (daily runs only)
-        if: github.event_name != 'push'
-        continue-on-error: true
-        timeout-minutes: 60
-        run: python -m patchlag build > build-report.txt && tail -n 40 build-report.txt
+      - name: rebuild from live data
+        run: python -m patchlag build > build-report.txt && tail -n 60 build-report.txt
+      - name: refuse to publish an implausible result
+        run: python tests/sanity.py site data/summary.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

@@ -48,6 +48,8 @@ Where the code lives: `w` is a list of indexes into the top-level `places`. Each
 like stand for the machine's architecture. `core: 1` means shared code that every kernel contains, and `h: 1` that the
 fix also touched a shared header.
 
+`labels` maps release keys such as `fedora:44` to names for people.
+
 ## Using it
 
 - Something wrong with a number? Please [open an issue](https://github.com/TheWingTheWong/patchlag/issues) with the CVE.

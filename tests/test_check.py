@@ -25,7 +25,7 @@ PLACES = [["ice", ["CONFIG_NET", "CONFIG_ICE"]], ["igb", ["CONFIG_NET", "CONFIG_
           ["usbnet", ["CONFIG_USB_NET"]], ["wifi", ["CONFIG_WLAN"]], ["svm", ["ARCH_arm64"]]]
 WANT = [C.RUNNING, C.DORMANT, C.RUNNING, C.RUNNING, C.DORMANT, C.DORMANT, C.RUNNING, C.ABSENT, C.ABSENT, C.ABSENT]
 NET = "AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
-KERNEL = {"as_of": "2026-12-24", "places": PLACES, "cves": {
+KERNEL = {"as_of": "2026-12-24", "labels": {"fedora:44": "Fedora 44"}, "places": PLACES, "cves": {
     "CVE-1": {"t": "tcp hole", "s": 9.8, "v": NET, "w": [2], "f": [["fedora:44", "2026-12-01"]], "r": [["6.1.0", "6.8.20"]]},
     "CVE-2": {"t": "igb hole", "s": 7.8, "v": "AV:L/PR:L", "w": [1], "r": [["6.8.13", ""]]},
     "CVE-3": {"t": "shared", "core": 1},

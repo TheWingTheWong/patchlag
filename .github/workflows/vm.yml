@@ -43,7 +43,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: {name: feed, path: out}
       - run: sudo apt-get update -q && sudo apt-get install -qy qemu-system-x86 cloud-image-utils
-      - run: sh tests/vm/boot.sh "${{ matrix.url }}" "$PWD/tests/vm/check.sh" "$PWD/out/check.py" "$PWD/out/feed" | tee result.txt
+      - run: sh tests/vm/boot.sh "${{ matrix.url }}" "$PWD/tests/vm/check.sh" "$PWD/out/check.py" "$PWD/out/feed" 2>&1 | tee result.txt
       - run: grep -q "${{ matrix.expect }}" result.txt
   built:
     needs: feed
@@ -55,8 +55,8 @@ jobs:
       - uses: actions/download-artifact@v4
         with: {name: raw}
       - run: |
-          tar xzf raw.tgz && git config --global --add safe.directory '*'
           apt-get update -q && apt-get install -qy --no-install-recommends python3 git binutils
+          tar xzf raw.tgz && git config --global --add safe.directory '*'
           kernel=$(apt-cache depends linux-image-amd64 | awk '/Depends: linux-image-/{print $2; exit}')
           mkdir /tmp/k && cd /tmp/k && apt-get download -q "$kernel" "$kernel-dbg"
           for d in *.deb; do dpkg-deb -x "$d" . && rm "$d"; done; cd - > /dev/null
