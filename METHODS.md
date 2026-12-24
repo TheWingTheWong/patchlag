@@ -285,9 +285,9 @@ sensitivity run instead.
   from versions. Fedora 45 is seven weeks old, so its row rests on a short window.
 - **RHEL is in the exploited-CVE cohort only.** Its kernel CVE states come from a per-CVE API, and fetching 16,000
   of them was out of scope. Exploited-CVE samples are small (8 to 70 per release), so their intervals are wide.
-- **Alpine and SUSE are not included.** Their public data either has no fix dates (Alpine's secdb) or no machine-readable
-  "still affected" state (SUSE's OSV export). Without that state, unfixed CVEs cannot be censored correctly. If you know
-  a source that has it, see [CONTRIBUTING.md](CONTRIBUTING.md).
+- **SUSE, Amazon Linux, Alpine and NixOS are not included yet.** They publish usable data, and
+  [open issues](https://github.com/TheWingTheWong/patchlag/issues) say where it is. A source without a "still affected" state is
+  not enough, because unfixed CVEs could not be censored correctly.
 - **Arch is in the kernel cohort only, counted from 13 February 2024,** the day kernel.org began issuing CVEs.
 - **Disclosure date** is the earliest publication date in the kernel CNA, NVD-derived Debian or NVD-derived Ubuntu
   records. For kernel CVEs the fix is already in an upstream stable release by then, so the clock measures the

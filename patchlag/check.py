@@ -165,6 +165,10 @@ ARCH = {"x86_64": "x86", "i686": "x86", "aarch64": "arm64", "armv7l": "arm", "pp
         "riscv64": "riscv", "loongarch64": "loongarch"}
 
 
+# Debian and Ubuntu patch these files into a module of another name.
+RENAMED = {"binder": "binder_linux", "binder_alloc": "binder_linux"}
+
+
 def judge_places(places: list, facts: dict, spans: dict | None = None) -> list:
     """For every (module, options) pair: is that code running, dormant or absent here?
 
@@ -177,15 +181,17 @@ def judge_places(places: list, facts: dict, spans: dict | None = None) -> list:
     idle_fs = set(facts["known_filesystems"]) - set(facts["filesystems"])
 
     def one(module: str, options: list) -> str:
+        module = RENAMED.get(module, module)
         values, unknown = [], False
         for o in options:
             if o.startswith("ARCH_"):
                 if o != arch:
                     return ABSENT
             elif config:
-                first, last = spans.get(o, ("", ""))
-                if o in config:
-                    values.append(config[o])
+                name = o.lstrip("+")  # "+": goes into the kernel itself even when the option says module
+                first, last = spans.get(name, ("", ""))
+                if name in config:
+                    values.append("y" if o != name else config[name])
                 elif (first and version < upstream_key(first)) or (last and version[:2] > upstream_key(last)[:2]):
                     unknown = True
                 else:

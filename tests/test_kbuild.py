@@ -46,7 +46,7 @@ class TestKbuild(unittest.TestCase):
 
     def test_makefile_functions(self):
         self.assertEqual(self.at("fs/xfs/libxfs/xfs_bmap.c"), {("xfs", ("CONFIG_XFS_FS",))})
-        self.assertEqual(self.at("drivers/mmc/sdhci-core.c"), {("sdhci_core", ("CONFIG_MMC", "CONFIG_MMC_SDHCI"))})
+        self.assertEqual(self.at("drivers/mmc/sdhci-core.c"), {("sdhci_core", ("+CONFIG_MMC", "CONFIG_MMC_SDHCI"))})
         self.assertEqual(self.at("drivers/thunderbolt/nhi.c"), {("thunderbolt", ("CONFIG_USB4",))})
 
     def test_lists_inside_lists(self):

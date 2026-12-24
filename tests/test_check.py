@@ -102,6 +102,10 @@ class TestAssess(unittest.TestCase):
     def test_always_built_code_is_running(self):
         self.assertEqual(C.judge_places([["filemap", []]], FACTS), [C.RUNNING])  # mm/filemap.c has no option
 
+    def test_module_option_that_builds_into_the_kernel(self):
+        f = facts(config={**FACTS["config"], "CONFIG_HYPERV": "m"})  # hv_common.o is built in even so
+        self.assertEqual(C.judge_places([["hv_common", ["+CONFIG_HYPERV"]], ["hv_vmbus", ["CONFIG_HYPERV"]]], f), [C.RUNNING, C.ABSENT])
+
     def test_renamed_option_is_not_read_as_off(self):
         new = [["ras", ["CONFIG_NET", "CONFIG_NEW_NAME"]], ["igb", ["CONFIG_NET", "CONFIG_NEW_NAME"]]]
         self.assertEqual(C.judge_places(new, FACTS), [C.ABSENT, C.ABSENT])

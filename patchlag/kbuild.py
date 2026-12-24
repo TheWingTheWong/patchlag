@@ -23,17 +23,17 @@ import re
 from collections import defaultdict
 from pathlib import PurePosixPath
 
-ASSIGN = re.compile(r"^\s*([A-Za-z0-9_\-.]+?)-(\$\((CONFIG_\w+)\)|y|m|objs|objs-\$\((CONFIG_\w+)\)|\$\([^)]*\))\s*[:+?]?=\s*(.*)$")
+ASSIGN = re.compile(r"^\s*([A-Za-z0-9_\-.]+?)-(\$\((\+?CONFIG_\w+)\)|y|m|objs|objs-\$\((\+?CONFIG_\w+)\)|\$\([^)]*\))\s*[:+?]?=\s*(.*)$")
 PLAIN = re.compile(r"^\s*([A-Za-z0-9_\-.]+)\s*[:+?]?=\s*(.*)$")
 LIST = re.compile(r"^\$\(([A-Za-z0-9_\-.]+?)(?:-y|-objs|-m)?\)$")
-# (module name, options that must all be set)
+# (module name, options that must all be set). "+CONFIG_X": built into the kernel even when X=m.
 Place = tuple[str, tuple[str, ...]]
 
 
 def _lines(text: str) -> list[str]:
     text = re.sub(r"\\\r?\n", " ", text)
     text = re.sub(r"\$\{(CONFIG_\w+)\}", r"$(\1)", text)
-    text = re.sub(r"\$\(subst m,y,(\$\(CONFIG_\w+\))\)", r"\1", text)
+    text = re.sub(r"\$\(subst m,y,\$\((CONFIG_\w+)\)\)", r"$(+\1)", text)
     text = re.sub(r"\$\(addprefix\s+([^,()]+),([^()]*)\)",
                   lambda m: " ".join(m.group(1).strip() + w for w in m.group(2).split()), text)
     return [ln.split("#", 1)[0].rstrip() for ln in text.splitlines()]

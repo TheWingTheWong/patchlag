@@ -68,7 +68,7 @@ jobs:
         with: {name: raw}
       - name: unpack a kernel and its debug data
         run: |
-          apt-get update -q && apt-get install -qy --no-install-recommends python3 git binutils ca-certificates
+          apt-get update -q && apt-get install -qy --no-install-recommends python3 git binutils ca-certificates zstd
           if grep -q ID=ubuntu /etc/os-release; then
             apt-get install -qy --no-install-recommends ubuntu-dbgsym-keyring
             echo "deb http://ddebs.ubuntu.com noble-updates main" > /etc/apt/sources.list.d/ddebs.list
@@ -78,6 +78,8 @@ jobs:
           }
           mkdir /tmp/k && cd /tmp/k && chmod 777 . && apt-get download -q $(list)
           ls -l && for d in *.*deb; do dpkg-deb -x "$d" . && rm "$d"; done
+          find usr/lib/debug -type f | sed 's/.*\.ko/.ko/' | sort | uniq -c | sort -rn | head -5
+          find usr/lib/debug -name '*.zst' -print0 | xargs -0r -n 200 -P 4 unzstd -q --rm
       - run: |
           tar xzf raw.tgz && git config --global --add safe.directory '*'
           python3 bench/verify_built.py /tmp/k/usr/lib/debug /tmp/k

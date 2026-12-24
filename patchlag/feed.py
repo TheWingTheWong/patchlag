@@ -121,7 +121,7 @@ def kernel_table(root: Path, records: dict[str, dict], published: dict[str, Date
             e["f"] = fixes[cve]
         cves[cve] = e
     used = {o for _, c in index for o in c}
-    return {"places": [[m, list(c)] for m, c in index], "options": {o: v for o, v in spans.items() if o in used}, "cves": cves}
+    return {"places": [[m, list(c)] for m, c in index], "options": {o: v for o, v in spans.items() if {o, "+" + o} & used}, "cves": cves}
 
 
 def behind(release: str, status: dict[str, str], table: dict, fixes: dict, as_of: Date) -> list[dict]:
