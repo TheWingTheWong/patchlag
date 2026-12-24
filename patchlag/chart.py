@@ -11,7 +11,8 @@ from html import escape
 
 # Same release -> colour map as the site: colour follows the release, never its rank.
 COLOR = {"debian:12": "#2a78d6", "ubuntu:22.04": "#eb6834", "rhel:9": "#1baf7a", "ubuntu:24.04": "#eda100",
-         "ubuntu:26.04": "#e87ba4", "rhel:8": "#008300", "debian:13": "#6250d6", "rhel:10": "#e34948"}
+         "ubuntu:26.04": "#e87ba4", "rhel:8": "#008300", "debian:13": "#6250d6", "rhel:10": "#e34948",
+         "fedora:44": "#0f8ea3", "fedora:45": "#7d6149"}
 INK, INK2, GRID, SURFACE = "#0b0b0b", "#52514e", "#e4e3df", "#fcfcfb"
 
 

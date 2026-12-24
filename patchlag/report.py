@@ -12,7 +12,7 @@ from .sources import RELEASE_BY_KEY
 from .survival import kaplan_meier, logrank
 
 MAIN_RELEASES = ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04",
-                 "rhel:8", "rhel:9", "rhel:10"]
+                 "rhel:8", "rhel:9", "rhel:10", "fedora:44", "fedora:45"]
 PRO_RELEASES = ["ubuntu:22.04:pro", "ubuntu:24.04:pro", "ubuntu:26.04:pro"]
 KERNEL_PACKAGES = {"linux", "kernel"}
 # Browsers ship as snaps on Ubuntu (outside the deb security tracker) and
@@ -135,6 +135,45 @@ def matched(obs: list[Observation], a: str, b: str, as_of: Date, by_cve: bool = 
     return out
 
 
+def matched_set(obs: list[Observation], releases: list[str], as_of: Date) -> dict:
+    """matched() for any number of releases: one curve each, over the CVEs that
+    every one of them was exposed to at disclosure."""
+    since = max(RELEASE_BY_KEY[r].released for r in releases)
+    exposed = {r: {o.cve: o for o in obs if o.release == r and o.status in ("fixed", "open") and o.published >= since}
+               for r in releases}
+    common = set.intersection(*(set(d) for d in exposed.values()))
+    follow = sorted((as_of - exposed[releases[0]][c].published).days for c in common)
+    return {"releases": releases, "since": since.isoformat(), "n": len(common),
+            "median_followup": follow[len(follow) // 2] if follow else None,
+            "curves": {r: curve([exposed[r][c] for c in common], as_of) for r in releases}}
+
+
+def trend(obs: list[Observation], releases: list[str], as_of: Date, since: Date) -> dict:
+    """Kernel median by the quarter a CVE was published in: is a release getting faster?"""
+    groups = defaultdict(list)
+    for o in obs:
+        if o.release in releases and o.published >= since:
+            groups[(o.release, f"{o.published.year} Q{(o.published.month + 2) // 3}")].append(o)
+    out: dict = {r: {} for r in releases}
+    for (r, q), os_ in sorted(groups.items()):
+        c = curve(os_, as_of)
+        if c["n"] >= 50:  # a quarter with a handful of exposures says nothing
+            out[r][q] = {k: c[k] for k in ("n", "median", "fixed_30", "open")}
+    return out
+
+
+def reach(obs: list[Observation], a: str, b: str) -> dict:
+    """How many kernel CVEs ever applied to each release's kernel, whether or
+    not the fix came first? Only CVEs published after both releases existed.
+    A bug counts if a kernel shipped since then had it; fixes that were already
+    in on both sides' common start day do not."""
+    since = max(RELEASE_BY_KEY[a].released, RELEASE_BY_KEY[b].released)
+    hit = {r: {o.cve for o in obs if o.release == r and o.published >= since
+               and (o.status != "pre" or o.fixed > since)} for r in (a, b)}
+    return {"a": a, "b": b, "since": since.isoformat(), "a_total": len(hit[a]), "b_total": len(hit[b]),
+            "both": len(hit[a] & hit[b]), "only_a": len(hit[a] - hit[b]), "only_b": len(hit[b] - hit[a])}
+
+
 def cadence(obs: list[Observation], as_of: Date, days: int = 365) -> dict:
     """On how many distinct days did each release ship a kernel CVE fix in the
     last `days` days, and how long were the gaps between them?"""
@@ -249,10 +288,16 @@ def summarize(obs: list[Observation], as_of: Date, kev_meta: dict | None = None)
                 ker, "debian:13", "ubuntu:24.04", as_of, until=Date(2026, 8, 1)),
             "kernel debian:12 vs ubuntu:24.04": matched(ker, "debian:12", "ubuntu:24.04", as_of),
             "kernel debian:12 vs ubuntu:22.04": matched(ker, "debian:12", "ubuntu:22.04", as_of),
+            "kernel fedora:44 vs debian:13": matched(ker, "fedora:44", "debian:13", as_of, by_cve=True),
+            "kernel fedora:44 vs ubuntu:26.04": matched(ker, "fedora:44", "ubuntu:26.04", as_of, by_cve=True),
+            "kernel fedora:44 vs ubuntu:24.04": matched(ker, "fedora:44", "ubuntu:24.04", as_of, by_cve=True),
             "kev debian:12 vs ubuntu:24.04": matched(kev, "debian:12", "ubuntu:24.04", as_of, by_cve=True),
             "kev debian:12 vs rhel:9": matched(kev, "debian:12", "rhel:9", as_of, by_cve=True),
             "kev ubuntu:24.04 vs rhel:9": matched(kev, "ubuntu:24.04", "rhel:9", as_of, by_cve=True),
         },
+        "matched_fedora": matched_set(ker, ["fedora:44", "debian:13", "ubuntu:26.04"], as_of),
+        "kernel_reach": reach(ker, "fedora:44", "debian:13"),
+        "kernel_trend": trend(ker, ["debian:13", "ubuntu:24.04", "ubuntu:22.04"], as_of, Date(2025, 10, 1)),
         "kernel_cadence": cadence(ker, as_of),
         "kev_listing_gap": kev_listing_gap(kev),
         "kernel": ker_curves,
@@ -269,6 +314,8 @@ def summarize(obs: list[Observation], as_of: Date, kev_meta: dict | None = None)
             "kernel debian:12 vs ubuntu:24.04": paired(ker, "debian:12", "ubuntu:24.04", as_of),
             "kernel debian:13 vs ubuntu:24.04": paired(ker, "debian:13", "ubuntu:24.04", as_of),
             "kernel ubuntu:24.04 vs ubuntu:22.04": paired(ker, "ubuntu:24.04", "ubuntu:22.04", as_of),
+            "kernel fedora:44 vs debian:13": paired(ker, "fedora:44", "debian:13", as_of, by_cve=True),
+            "kernel fedora:44 vs ubuntu:26.04": paired(ker, "fedora:44", "ubuntu:26.04", as_of, by_cve=True),
             "kev debian:12 vs ubuntu:24.04": paired(kev, "debian:12", "ubuntu:24.04", as_of, by_cve=True),
             "kev debian:12 vs rhel:9": paired(kev, "debian:12", "rhel:9", as_of, by_cve=True),
             "kev ubuntu:24.04 vs rhel:9": paired(kev, "ubuntu:24.04", "rhel:9", as_of, by_cve=True),

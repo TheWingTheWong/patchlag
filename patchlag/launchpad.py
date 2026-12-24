@@ -55,3 +55,28 @@ def published(wanted: set[tuple[str, str]], network: bool = True) -> dict[tuple[
         CACHE.write_text(json.dumps(dict(sorted(cache.items())), indent=0))
     return {w: ((Date.fromisoformat(cache[k]), "published") if cache.get(k := f"{w[0]} {w[1]}") else None)
             for w in wanted}
+
+
+def kernels(network: bool = True) -> dict[str, list[tuple[Date, str]]]:
+    """{'24.04': [(date, version)]}: the newest kernels in each release's
+    -updates and -security, dated by the first of the two. Not cached: this is
+    how a fix is noticed before Canonical's tracker records it."""
+    if not network:
+        return {}
+    from .ubuntu_cve import CODENAMES
+    url = ("https://api.launchpad.net/1.0/ubuntu/+archive/primary?ws.op=getPublishedSources&source_name=linux"
+           "&exact_match=true&distro_series=https://api.launchpad.net/1.0/ubuntu/{}&ws.size=75")
+
+    def one(series: str) -> list[tuple[Date, str]]:
+        req = urllib.request.Request(url.format(series), headers={"User-Agent": USER_AGENT})
+        with urllib.request.urlopen(req, timeout=90) as r:
+            entries = json.load(r)["entries"]
+        first: dict[str, str] = {}
+        for e in entries:
+            if e["pocket"] in POCKETS and e.get("date_published"):
+                v, d = e["source_package_version"], e["date_published"][:10]
+                first[v] = min(d, first.get(v, d))
+        return sorted((Date.fromisoformat(d), v) for v, d in first.items())
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        return dict(zip(CODENAMES.values(), pool.map(lambda s: retry(one, s), CODENAMES)))

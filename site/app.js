@@ -5,10 +5,14 @@
 const COLOR = {
   "debian:12": "#2a78d6", "ubuntu:22.04": "#eb6834", "rhel:9": "#1baf7a", "ubuntu:24.04": "#eda100",
   "ubuntu:26.04": "#e87ba4", "rhel:8": "#008300", "debian:13": "#6250d6", "rhel:10": "#e34948",
+  "fedora:44": "#0f8ea3", "fedora:45": "#7d6149",
 };
-const ORDER = ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04", "rhel:8", "rhel:9", "rhel:10"];
-const DEFAULT_ON = new Set(["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04", "rhel:9"]);
-const XMAX = { matched: 180, kernel: 180, kev: 180 };
+const ORDER = ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04", "rhel:8", "rhel:9", "rhel:10",
+  "fedora:44", "fedora:45"];
+const DEFAULT_ON = new Set(["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04", "rhel:9", "fedora:44"]);
+const XMAX = { matched: 180, fedora: 60, kernel: 180, kev: 180 };
+// Tabs that compare a fixed set of releases on the same CVEs: every one of them is always drawn.
+const FIXED = { matched: ["debian:13", "ubuntu:24.04"], fedora: ["fedora:44", "debian:13", "ubuntu:26.04"] };
 
 let S = null;
 let cohort = "matched";
@@ -29,6 +33,12 @@ function init() {
     `Ubuntu 24.04 took <b>${days(m.b_curve.median)}</b>. Where both fixed the same CVE, Ubuntu was later ` +
     `${p.b_later.toLocaleString()} times out of ${p.n.toLocaleString()}. For actively exploited CVEs the gap is smaller: ` +
     `on the ${mk.n} both were exposed to, ${days(mk.a_curve.median)} for Debian 12 against ${days(mk.b_curve.median)} for Ubuntu 24.04.`;
+  const f = S.matched_fedora, fm = (r) => days(f.curves[r].median).replace(/^1 d$/, "1 day").replace(/ d$/, " days"), k = S.kernel_reach;
+  $("fedora").innerHTML =
+    `<b>Is the newest kernel the safest?</b> It gets fixed soonest. Of the ${f.n.toLocaleString()} kernel CVEs that Fedora 44, ` +
+    `Debian 13 and Ubuntu 26.04 were all exposed to, the median fix took ${fm("fedora:44")} on Fedora, ${fm("debian:13")} on Debian and ` +
+    `${fm("ubuntu:26.04")} on Ubuntu. But new code brings its own bugs: since ${k.since}, ${k.only_a.toLocaleString()} kernel CVEs hit ` +
+    `Fedora 44's kernels but not Debian 13's, against ${k.only_b.toLocaleString()} the other way round.`;
   tiles();
   document.querySelectorAll("#cohort button").forEach((b) => b.addEventListener("click", () => {
     cohort = b.dataset.c;
@@ -73,6 +83,7 @@ function stepAt(curve, t) { // S(t) from [[t, s, lo, hi], ...]
 }
 
 function curvesFor(c) {
+  if (c === "fedora") return S.matched_fedora.curves;
   if (c !== "matched") return S[c];
   const m = S.matched["kernel debian:13 vs ubuntu:24.04"];
   return { "debian:13": m.a_curve, "ubuntu:24.04": m.b_curve };
@@ -80,11 +91,12 @@ function curvesFor(c) {
 
 function render() {
   const curves = curvesFor(cohort);
+  (FIXED[cohort] || []).forEach((r) => on.add(r));
   chips(curves);
-  if (cohort === "matched") { on.add("debian:13"); on.add("ubuntu:24.04"); }
   const mm = S.matched["kernel debian:13 vs ubuntu:24.04"];
   $("charttitle").textContent = {
     matched: `Same ${mm.n.toLocaleString()} kernel CVEs, published since Debian 13's release, that both were exposed to`,
+    fedora: `Same ${S.matched_fedora.n.toLocaleString()} kernel CVEs, published since ${S.matched_fedora.since}, that all three were exposed to`,
     kernel: "Kernel CVEs (kernel.org CNA, since Feb 2024): every CVE each release was exposed to",
     kev: "Actively exploited CVEs (CISA KEV), browsers excluded: share of (CVE, release) pairs fixed",
   }[cohort];
@@ -100,7 +112,7 @@ function render() {
     g += `<line x1="${m.l}" x2="${m.l + w}" y1="${sy(s)}" y2="${sy(s)}" stroke="#e4e3df"/>`;
     g += `<text x="${m.l - 8}" y="${sy(s) + 4}" text-anchor="end">${Math.round((1 - s) * 100)}%</text>`;
   }
-  for (let t = 0; t <= X; t += 30) g += `<text x="${sx(t)}" y="${m.t + h + 18}" text-anchor="middle">${t}</text>`;
+  for (let t = 0; t <= X; t += X > 90 ? 30 : 10) g += `<text x="${sx(t)}" y="${m.t + h + 18}" text-anchor="middle">${t}</text>`;
   g += `<text x="${m.l + w / 2}" y="${H - 4}" text-anchor="middle">days since the CVE went public</text>`;
   const ends = [];
   for (const r of rels) {

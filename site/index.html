@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>patchlag: how fast do Linux distros ship security fixes?</title>
-<meta name="description" content="Days from CVE disclosure to a shipped fix for Debian, Ubuntu and RHEL, for actively exploited CVEs (CISA KEV) and kernel CVEs. Survival curves with unfixed CVEs counted as censored.">
+<meta name="description" content="Days from CVE disclosure to a shipped fix for Debian, Ubuntu, Fedora and RHEL, for actively exploited CVEs (CISA KEV) and kernel CVEs. Survival curves with unfixed CVEs counted as censored.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,6 +13,7 @@
     <p class="kicker">patchlag · data as of <span id="asof">…</span></p>
     <h1>How long until your distro ships the fix?</h1>
     <p class="lede" id="lede">Loading…</p>
+    <p class="aside" id="fedora"></p>
   </header>
 
   <section class="tiles" id="tiles" aria-label="Headline numbers"></section>
@@ -21,6 +22,7 @@
     <div class="controls" role="group" aria-label="Chart controls">
       <div class="seg" id="cohort">
         <button data-c="matched" class="on">Kernel: Debian 13 vs Ubuntu 24.04</button>
+        <button data-c="fedora">Kernel: Fedora vs Debian vs Ubuntu 26.04</button>
         <button data-c="kernel">Kernel CVEs, all releases</button>
         <button data-c="kev">Actively exploited (CISA KEV)</button>
       </div>
@@ -34,7 +36,7 @@
 
   <section class="panel">
     <h2>Same CVE: who shipped first?</h2>
-    <p class="sub">Only CVEs both releases fixed; kernel rows compare the same package, exploited-CVE rows the first fix per release. Positive = the second release shipped later.</p>
+    <p class="sub">Only CVEs both releases fixed; kernel rows compare the main kernel package, exploited-CVE rows the first fix per release. Positive = the second release shipped later.</p>
     <div id="pairs"></div>
   </section>
 
@@ -48,12 +50,14 @@
     <h2>How this is measured</h2>
     <ul>
       <li><b>Unit.</b> A (CVE, release, source package) the distro's own tracker lists as affected. Kernel CVEs use the main kernel package only. Exploited CVEs are collapsed to one unit per (CVE, release), kernel flavours and browsers left out: Ubuntu ships a dozen kernel flavours, and Chromium and Firefox are snaps on Ubuntu, outside its security tracker.</li>
+      <li><b>Fedora</b> has no per-CVE tracker, so its state is worked out: a release is exposed while the newest kernel in its stable updates (Bodhi) falls in the version range the kernel CNA lists as affected. Fixes Fedora backports early are not visible, so this can only make Fedora look slower. Kernel CVEs only.</li>
       <li><b>Matched comparisons</b> use only CVEs published after both releases existed and that both trackers list as exposed at disclosure, so neither side gets an easier mix.</li>
       <li><b>Clock.</b> Starts at the CVE's public disclosure, ends when the fixed package reached the archive users pull from: <code>-security</code>/<code>-updates</code> on Ubuntu (Launchpad), <code>debian-security</code> on Debian (snapshot.debian.org), or the advisory date (USN, DSA, RHSA), whichever came first.</li>
       <li><b>Unfixed is censored, not dropped.</b> A CVE still open has taken <i>at least</i> as long as it has been public. Kaplan–Meier curves use that; averages over fixed CVEs only would flatter slow distros.</li>
       <li><b>Not counted:</b> fixes that shipped before disclosure (kernel CVEs are often assigned to fixes already released), CVEs published before a release existed, and Ubuntu Livepatch, which can patch a running kernel without a package update.</li>
     </ul>
-    <p class="sub">Sources: CISA KEV, OSV.dev exports of Debian, Ubuntu and kernel.org advisories, the Debian security tracker, the Red Hat Security Data API, Launchpad, snapshot.debian.org. Code, data and every caveat: <a href="https://github.com/TheWingTheWong/patchlag">github.com/TheWingTheWong/patchlag</a>.</p>
+    <p class="sub"><b>Correction, 24 December 2026.</b> For days after a new Ubuntu kernel came out, this page could count its fixes as unfixed, because Canonical's tracker still listed them as pending. On 9 November that made Ubuntu 24.04's median 109 days instead of 77. Pending kernel fixes are now checked against the packages Launchpad has published.</p>
+    <p class="sub">Sources: CISA KEV, OSV.dev exports of Debian, Ubuntu and kernel.org advisories, the Debian security tracker, the Red Hat Security Data API, Launchpad, snapshot.debian.org, Fedora Bodhi. Code, data and every caveat: <a href="https://github.com/TheWingTheWong/patchlag">github.com/TheWingTheWong/patchlag</a>.</p>
   </section>
 </main>
 <div class="tip" id="tip" role="status" aria-live="polite"></div>

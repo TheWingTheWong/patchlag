@@ -28,6 +28,8 @@ RELEASES: list[Release] = [
     Release("rhel", "8", Date(2019, 5, 7)),
     Release("rhel", "9", Date(2022, 5, 17)),
     Release("rhel", "10", Date(2025, 5, 20)),
+    Release("fedora", "44", Date(2026, 4, 28)),
+    Release("fedora", "45", Date(2026, 11, 3)),
 ]
 RELEASE_BY_KEY = {r.key: r for r in RELEASES}
 
@@ -107,6 +109,29 @@ def kernel_cves(root: Path, since: Date) -> dict[str, Date]:
         d = parse_date(rec.get("published"))
         if d and d >= since and CVE_RE.match(rec["id"]):
             out[rec["id"]] = d
+    return out
+
+
+def kernel_ranges(root: Path, cves: set[str]) -> dict[str, list[tuple]]:
+    """CVE -> [(introduced, fixed or None)] upstream version ranges, from the kernel CNA records."""
+    from .fedora import parse_version
+    out = {}
+    for rec in iter_osv(root / "Linux.zip", ("CVE-",), cves):
+        rows = []
+        for a in rec.get("affected", []):
+            for g in a.get("ranges", []):
+                if g["type"] != "ECOSYSTEM":
+                    continue
+                lo = None
+                for e in g["events"]:
+                    if "introduced" in e:
+                        lo = parse_version(e["introduced"])
+                    elif "fixed" in e and lo is not None:
+                        rows.append((lo, parse_version(e["fixed"])))
+                        lo = None
+                if lo is not None:
+                    rows.append((lo, None))
+        out[rec["id"]] = rows
     return out
 
 

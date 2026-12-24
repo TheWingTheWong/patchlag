@@ -22,7 +22,7 @@ def parse_date(s: str | None) -> Date | None:
 
 @dataclass(frozen=True)
 class Release:
-    distro: str          # "debian", "ubuntu", "rhel"
+    distro: str          # "debian", "ubuntu", "rhel", "fedora"
     version: str         # "12", "24.04", "9"
     released: Date       # general availability
     track: str = "main"  # "main" or "pro" (Ubuntu Pro / ESM)
@@ -34,7 +34,7 @@ class Release:
 
     @property
     def label(self) -> str:
-        names = {"debian": "Debian", "ubuntu": "Ubuntu", "rhel": "RHEL", "alma": "AlmaLinux"}
+        names = {"debian": "Debian", "ubuntu": "Ubuntu", "rhel": "RHEL", "fedora": "Fedora", "alma": "AlmaLinux"}
         s = f"{names.get(self.distro, self.distro)} {self.version}"
         return s if self.track == "main" else f"{s} ({self.track})"
 

@@ -1,34 +1,32 @@
 """Canonical's own per-CVE triage status, from the Ubuntu CVE Tracker.
 
 The OSV export says only "fixed at version X" or "affected"; it cannot tell
-"Canonical checked and a fix is needed" from "nobody has looked yet". The
-Ubuntu CVE Tracker (git.launchpad.net/ubuntu-cve-tracker, the source the
-ubuntu.com CVE pages are generated from) can: needs-triage, needed, pending,
-deferred, ignored, released, not-affected, DNE. patchlag uses it for
-exploited CVEs to drop entries nobody has triaged or that Canonical rates
-not affected, and the verification script uses it as an independent
-check of the OSV-derived status and fixed version.
+"Canonical checked and a fix is needed" from "nobody has looked yet", nor "a
+fix is needed" from "the fix is built, in version X". The Ubuntu CVE Tracker
+(git.launchpad.net/ubuntu-cve-tracker, the source the ubuntu.com CVE pages and
+the OSV export are generated from) can: needs-triage, needed, pending,
+deferred, ignored, released, not-affected, DNE. patchlag uses it
 
-Results are summarized into data/ubuntu_cve_status.json (committed).
+  * for exploited CVEs, to drop entries nobody has triaged or that Canonical
+    rates not affected;
+  * for the kernel, to catch fixes that have shipped while the tracker still
+    says "pending (version)". It is updated days after the package goes out:
+    on 2026-11-09 it listed 2,228 CVEs as unfixed in Ubuntu 24.04 whose fixed
+    kernel had reached -updates on 6 November.
+
+It reads the local clone made by fetch.py, so states are always as fresh as
+the other sources.
 """
 
 from __future__ import annotations
 
-import json
-import sys
-import urllib.error
-import urllib.request
-from concurrent.futures import ThreadPoolExecutor
+import re
+import subprocess
 from pathlib import Path
 
-import re
-
-from .fetch import USER_AGENT, retry
-
-UCT = "https://git.launchpad.net/ubuntu-cve-tracker/plain/{}/{}"
-CACHE = Path(__file__).resolve().parent.parent / "data" / "ubuntu_cve_status.json"
 CODENAMES = {"jammy": "22.04", "noble": "24.04", "resolute": "26.04"}
 LINE = re.compile(r"^(jammy|noble|resolute)_(\S+?):\s*(\S+)(?:\s+\((.*)\))?\s*$")
+FOLDERS = ("active", "retired", "ignored")
 
 
 def parse(text: str) -> dict:
@@ -41,38 +39,39 @@ def parse(text: str) -> dict:
     return out
 
 
-def _get(cve: str) -> dict:
-    for folder in ("active", "retired", "ignored"):
-        req = urllib.request.Request(UCT.format(folder, cve), headers={"User-Agent": USER_AGENT})
-        try:
-            with urllib.request.urlopen(req, timeout=60) as r:
-                return parse(r.read().decode("utf-8", "replace"))
-        except urllib.error.HTTPError as e:
-            if e.code != 404:
-                raise
-    return {}
-
-
-def statuses(cves: set[str], network: bool = True) -> dict[str, dict]:
+def statuses(cves: set[str], root: Path) -> dict[str, dict]:
     """CVE -> {'24.04': {package: [status, note]}}. CVEs the tracker has no file for map to {}."""
-    cache: dict = json.loads(CACHE.read_text()) if CACHE.exists() else {}
-    missing = sorted(c for c in cves if c not in cache)
-    if missing and network:
-        print(f"ubuntu-cve-tracker: {len(missing)} CVE files", file=sys.stderr)
+    want = [(c, f) for c in sorted(cves) for f in FOLDERS]
+    ask = "".join(f"HEAD:{f}/{c}\n" for c, f in want).encode()
+    data = subprocess.run(["git", "-C", str(root / "uct"), "cat-file", "--batch"], input=ask,
+                          stdout=subprocess.PIPE, check=True).stdout
+    out: dict[str, dict] = {c: {} for c in cves}
+    pos = 0
+    for c, _ in want:
+        end = data.index(b"\n", pos)
+        head = data[pos:end].decode()
+        pos = end + 1
+        if head.endswith(" missing"):
+            continue
+        size = int(head.split()[2])
+        out[c] = out[c] or parse(data[pos:pos + size].decode("utf-8", "replace"))
+        pos += size + 1
+    return out
 
-        def one(c):
-            try:
-                return c, retry(_get, c, tries=5, wait=3.0)
-            except Exception as e:  # the site 504s now and then; keep going
-                print(f"  ubuntu-cve-tracker {c}: {e}", file=sys.stderr)
-                return c, None
 
-        CACHE.parent.mkdir(parents=True, exist_ok=True)
-        with ThreadPoolExecutor(max_workers=4) as pool:
-            for i, (c, res) in enumerate(pool.map(one, missing)):
-                if res is not None:
-                    cache[c] = res
-                if i % 25 == 24:  # save progress: a long run should not lose everything
-                    CACHE.write_text(json.dumps(dict(sorted(cache.items())), indent=0, sort_keys=True))
-        CACHE.write_text(json.dumps(dict(sorted(cache.items())), indent=0, sort_keys=True))
-    return {c: cache[c] for c in cves if c in cache}
+def kernel_version(s: str) -> tuple[int, ...] | None:
+    """'5.15.0-217.227' -> (5, 15, 0, 217, 227). Ignores typos after it ('217.227i1')."""
+    m = re.match(r"(\d+)\.(\d+)\.(\d+)-(\d+)\.(\d+)", s)
+    return tuple(map(int, m.groups())) if m else None
+
+
+def shipped_pending(entry: list[str] | None, kernels: list[tuple]) -> tuple | None:
+    """The first kernel users got that contains a fix the tracker calls pending.
+
+    entry: [status, note] for the main kernel; kernels: [(date, version)], from
+    launchpad.kernels(). None if the fix is not pending or has not shipped."""
+    want = kernel_version(entry[1]) if entry and entry[0] == "pending" else None
+    if not want:
+        return None
+    hits = [(d, v) for d, v in kernels if (kernel_version(v) or ()) >= want]
+    return min(hits) if hits else None

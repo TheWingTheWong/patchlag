@@ -69,6 +69,9 @@ def print_report(s: dict) -> None:
                   f"second later {v['b_later']}, same day {v['same_day']}, first later {v['a_later']}")
     print("\n3. Kernel CVEs (kernel.org CNA, since 2024-02-13), main kernel package, all CVEs each release was exposed to:\n")
     print("\n".join(table(s["kernel"], L, report.MAIN_RELEASES)))
+    print("\n   Median days by the quarter the CVE was published in:\n")
+    for r, qs in s["kernel_trend"].items():
+        print(f"  {L[r]:14s} " + "   ".join(f"{q} {fmt_days(v['median']):>4s}" for q, v in qs.items()))
     print("\n4. Actively exploited CVEs (CISA KEV) outside browsers, one unit per (CVE, release):\n")
     print("\n".join(table(s["kev"], L, report.MAIN_RELEASES + report.PRO_RELEASES)))
     print("\n   Browser packages only (chromium, firefox, thunderbird; snaps on Ubuntu, so not tracked there):\n")
@@ -80,6 +83,10 @@ def print_report(s: dict) -> None:
             print(f"  {L[r]:14s} {v['fix_days']:3d} days   median gap {v['median_gap']} d   longest {v['max_gap']} d")
     print("\n6. Sensitivity: Debian fixes that reached stable only via a point release, dated +60 days. Kernel medians:")
     print("   " + ",  ".join(f"{L[r]} {fmt_days(v.get('median'))}" for r, v in s["kernel_point_release_plus60"].items()))
+    v = s["kernel_reach"]
+    print(f"\n   How many kernel CVEs hit each at all, fixed early or not? Published since {v['since']}:")
+    print(f"   {L[v['a']]} {v['a_total']}, {L[v['b']]} {v['b_total']}; both {v['both']}, only {L[v['a']]} {v['only_a']}, "
+          f"only {L[v['b']]} {v['only_b']}")
     gaps = s["kev_listing_gap"]
     print("\n7. Exploited CVEs not yet fixed on the day CISA added them to KEV:")
     for r in report.MAIN_RELEASES:

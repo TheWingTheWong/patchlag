@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pickle
 
-from . import launchpad, redhat, snapshot, sources, ubuntu_cve
+from . import fedora, launchpad, redhat, snapshot, sources, ubuntu_cve
 from .model import Date, Observation, parse_date
 from .sources import RELEASE_BY_KEY
 
 KERNEL_CNA_START = Date(2024, 2, 13)  # kernel.org became a CNA
-KERNEL_PACKAGES = {"debian": "linux", "ubuntu": "linux", "rhel": "kernel"}
+KERNEL_PACKAGES = {"debian": "linux", "ubuntu": "linux", "rhel": "kernel", "fedora": "kernel"}
 
 
 def _pick(advisories: list[tuple], fixed_version: str) -> tuple | None:
@@ -62,6 +62,13 @@ def build(root: Path, network: bool = True, log=print) -> tuple[list[Observation
     as_of = min(Date.fromtimestamp((root / f).stat().st_mtime)
                 for f in ("kev.json", "debian_tracker.json", "Debian.zip", "Ubuntu.zip"))
 
+    # Fedora has no per-CVE states; for the kernel they follow from the shipped
+    # versions (see fedora.py). Exploited CVEs need every package, so Fedora is
+    # in the kernel cohort only.
+    ranges = memo("kernel_ranges", lambda: sources.kernel_ranges(root, set(kernel)), "Linux.zip")
+    fed_status, fed_adv = fedora.status({c: r for c, r in ranges.items() if c not in kev},
+                                        published, as_of, network=network)
+
     # When did the fixed version reach the archive users pull from? An
     # advisory can trail the package by days (Ubuntu kernels routinely reach
     # -security/-updates several days before their USN), so the fix date is the
@@ -72,13 +79,17 @@ def build(root: Path, network: bool = True, log=print) -> tuple[list[Observation
     uploads = {"debian": snapshot.first_seen(deb_need, network=network),
                "ubuntu": launchpad.published(ub_need, network=network)}
 
-    # Canonical's own triage state for exploited CVEs (see ubuntu_cve.py).
-    triage = ubuntu_cve.statuses({k[0] for k in ub_status if k[0] in kev}, network=network)
+    # Canonical's own triage state, for exploited CVEs and for kernel fixes that
+    # shipped before the tracker said so (see ubuntu_cve.py).
+    triage = ubuntu_cve.statuses({k[0] for k, st in ub_status.items()
+                                  if k[0] in kev or (k[2] == "linux" and st["status"] == "open")}, root)
+    ub_kernels = launchpad.kernels(network=network)
 
     diag = {"dropped_before_release": 0, "fixed_undated": 0, "fixed_before_disclosure": 0,
-            "ubuntu_untriaged_or_not_affected": 0}
+            "ubuntu_untriaged_or_not_affected": 0, "ubuntu_shipped_before_tracker": 0}
     obs: list[Observation] = []
-    rows = [("debian", deb_status, deb_adv), ("ubuntu", ub_status, ub_adv), ("rhel", rh_status, rh_fix)]
+    rows = [("debian", deb_status, deb_adv), ("ubuntu", ub_status, ub_adv), ("rhel", rh_status, rh_fix),
+            ("fedora", fed_status, fed_adv)]
     for distro, table, advisories in rows:
         for key, st in table.items():
             cve, rel_key, pkg = key
@@ -98,6 +109,14 @@ def build(root: Path, network: bool = True, log=print) -> tuple[list[Observation
                     if state in ("needs-triage", "not-affected", "DNE"):
                         diag["ubuntu_untriaged_or_not_affected"] += 1
                         continue
+            if distro == "ubuntu" and pkg == "linux" and st["status"] == "open" and rel.track == "main":
+                k = ubuntu_cve.shipped_pending(triage.get(cve, {}).get(rel.version, {}).get(pkg),
+                                               [k for k in ub_kernels.get(rel.version, []) if k[0] <= as_of])
+                if k:
+                    st = {"status": "fixed", "fixed_version": k[1]}
+                    uploads["ubuntu"][(pkg, k[1])] = (k[0], "published")
+                    state = "pending"
+                    diag["ubuntu_shipped_before_tracker"] += 1
             o = Observation(
                 cohort="kev" if cve in kev else "kernel",
                 cve=cve, release=rel_key, package=pkg, published=pub, status="open",

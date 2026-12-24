@@ -92,7 +92,7 @@ class TestBuild(unittest.TestCase):
         triage = {"CVE-2025-1000": {"22.04": {"openssl3-compat": ["needs-triage", ""], "openssl": ["needed", ""]},
                                     "24.04": {"openssl": ["released", "3.0.13-0ubuntu3.4"]}},
                   "CVE-2025-4000": {}}   # no file in the Ubuntu CVE Tracker
-        p3 = mock.patch.object(B.ubuntu_cve, "statuses", lambda cves, network=True: triage)
+        p3 = mock.patch.object(B.ubuntu_cve, "statuses", lambda cves, root: triage)
         for p in (p1, p2, p3):
             p.start()
             self.addCleanup(p.stop)

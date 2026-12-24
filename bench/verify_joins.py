@@ -86,7 +86,7 @@ def main() -> None:
     ker_pool = [o for o in pool if o.package == "linux"]
     half = args.n // 2
     sample = rng.sample(kev_pool, min(half, len(kev_pool))) + rng.sample(ker_pool, min(args.n - half, len(ker_pool)))
-    uct = ubuntu_cve.statuses({o.cve for o in sample})
+    uct = ubuntu_cve.statuses({o.cve for o in sample}, raw_dir())
     rows, agree, known, fixed_rows, fixed_agree = [], 0, 0, 0, 0
     for o in sample:
         st, note = uct.get(o.cve, {}).get(o.release.split(":")[1], {}).get(o.package, ["(absent)", ""])
@@ -94,7 +94,8 @@ def main() -> None:
             verdict = "no UCT entry"
         else:
             known += 1
-            ok = (o.status == "fixed" and st == "released" and note == o.fixed_version) or (o.status == "open" and st in OPEN)
+            ok = (o.status == "fixed" and st == "released" and note == o.fixed_version) or (o.status == "open" and st in OPEN) \
+                or (o.state == "pending" and st == "pending" and o.status == "fixed")
             agree += ok
             if o.status == "fixed":
                 fixed_rows += 1

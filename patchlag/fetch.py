@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import subprocess
 import sys
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -56,6 +57,19 @@ def _download(url: str, dest: Path) -> None:
     tmp.replace(dest)
 
 
+UCT_GIT = "https://git.launchpad.net/ubuntu-cve-tracker"
+
+
+def _clone_tracker(root: Path) -> None:
+    """Newest commit of the Ubuntu CVE Tracker, without a checkout (files are read from git)."""
+    dest, tmp = root / "uct", root / "uct.part"
+    shutil.rmtree(tmp, ignore_errors=True)
+    subprocess.run(["git", "clone", "-q", "--depth", "1", "--no-checkout", UCT_GIT, str(tmp)],
+                   check=True, timeout=900)
+    shutil.rmtree(dest, ignore_errors=True)
+    tmp.replace(dest)
+
+
 def fetch_all(refresh: bool = False, names: list[str] | None = None) -> Path:
     root = raw_dir()
     root.mkdir(parents=True, exist_ok=True)
@@ -66,9 +80,11 @@ def fetch_all(refresh: bool = False, names: list[str] | None = None) -> Path:
         dest = root / name
         if refresh or not dest.exists():
             todo.append((url, dest))
-    if todo:
-        print(f"fetching {len(todo)} file(s) into {root}", file=sys.stderr)
+    clone = not names and (refresh or not (root / "uct").exists())
+    if todo or clone:
+        print(f"fetching {len(todo) + clone} source(s) into {root}", file=sys.stderr)
         with ThreadPoolExecutor(max_workers=4) as pool:
-            for fut in [pool.submit(_download, u, d) for u, d in todo]:
+            jobs = [pool.submit(_clone_tracker, root)] if clone else []
+            for fut in jobs + [pool.submit(_download, u, d) for u, d in todo]:
                 fut.result()
     return root
