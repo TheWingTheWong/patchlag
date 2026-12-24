@@ -319,8 +319,8 @@ def text(res: dict, show: int, color: bool) -> str:
         how = reach(r)
         fix = ("update to %s" if t["kind"] == "list" else "fixed in %s") % r["fixed_in"] if r["fixed_in"] else "no fix here yet (%s)" % r["state"]
         if not r["fixed_in"] and r["fixed_elsewhere"]:
-            k, d = r["fixed_elsewhere"][0]
-            fix += ", %s fixed it on %s" % (res["labels"].get(k, k.replace(":", " ")), d)
+            names = [res["labels"].get(k, k.replace(":", " ")) for k, _ in r["fixed_elsewhere"]]
+            fix += ", already fixed by %s (first on %s)" % (", ".join(names), r["fixed_elsewhere"][0][1])
         mods = "in " + ", ".join(r["modules"][:2]) if r["modules"] else "in core kernel code"
         out += textwrap.wrap("; ".join(x for x in (("EXPLOITED" if r["exploited"] else ""), how, mods, fix) if x), 96,
                              initial_indent=" " * 6, subsequent_indent=" " * 6)

@@ -57,3 +57,5 @@ a { color: #1c5cab; }
 #behindtable td:nth-child(2), #behindtable th:nth-child(2), #behindtable td:nth-child(4), #behindtable th:nth-child(4),
 #behindtable td:nth-child(5), #behindtable th:nth-child(5) { text-align: left; }
 #behindtable td:first-child { white-space: nowrap; }
+#behindtable small, #behindtable span { white-space: nowrap; }
+#behindtable small { color: #666; }

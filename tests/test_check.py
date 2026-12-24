@@ -143,7 +143,7 @@ class TestAssess(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertIn("Update and reboot fixes 2 of the running ones, 1 severe (needs kernel 6.8.0-163.163)", out)
             self.assertIn("over the network, no login", out)
-            self.assertIn("Fedora 44 fixed it on 2026-12-01", out)
+            self.assertIn("already fixed by Fedora 44 (first on 2026-12-01)", out)
             self.assertEqual(run("--fail-on", "exploited")[0], 2)
             self.assertIn('patchlag_kernel_cves{set="running_severe"} 2', run("--prometheus")[1])
             self.assertEqual(json.loads(run("--json")[1])["counts"]["open"], 6)
